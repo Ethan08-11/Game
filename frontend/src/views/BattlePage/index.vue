@@ -631,6 +631,20 @@ const battleBackgroundLoaders = [
   () => import('@/assets/scenes/battle/shop-ledger.webp'),
   () => import('@/assets/scenes/battle/shop-flowers.webp'),
 ]
+
+function battleBackgroundIndex(matchId: string) {
+  let hash = 0
+  const text = String(matchId || '0')
+  for (let i = 0; i < text.length; i++) {
+    hash = (Math.imul(hash, 31) + text.charCodeAt(i)) >>> 0
+  }
+  return hash % battleBackgroundLoaders.length
+}
+
+function useSharedBattleBackground(matchId: string) {
+  const loader = battleBackgroundLoaders[battleBackgroundIndex(matchId)]
+  void loader().then((mod) => { bgImage.value = mod.default })
+}
 const MATCH_CHAT_PHRASES = [
   '这回合我来输出',
   '帮我补点血值',
@@ -3517,17 +3531,19 @@ watch(() => game.isGameOver, (over) => {
 onMounted(async () => {
   game.resetGameOver()
   battleReady.value = false
-  const loadBackground = battleBackgroundLoaders[Math.floor(Math.random() * battleBackgroundLoaders.length)]
-  void loadBackground().then((mod) => { bgImage.value = mod.default })
   console.log('[BattlePage onMounted] route.matchId =', route.params.matchId)
   console.log('[BattlePage onMounted] room.matchId =', room.matchId)
   console.log('[BattlePage onMounted] localStorage =', sessionStorage.getItem('activeMatchId'))
   activeMatchId.value = String(route.params.matchId || room.matchId || sessionStorage.getItem('activeMatchId') || '')
   if (!activeMatchId.value && room.matchId) activeMatchId.value = room.matchId
+  if (activeMatchId.value) useSharedBattleBackground(activeMatchId.value)
   if (!activeMatchId.value) {
     const live = await getCurrentMatch().catch(() => null)
     const liveId = live?.matchId != null && live.matchId !== '' ? String(live.matchId) : ''
-    if (liveId) activeMatchId.value = liveId
+    if (liveId) {
+      activeMatchId.value = liveId
+      useSharedBattleBackground(liveId)
+    }
   }
   if (!activeMatchId.value) {
     ElMessage.error('缺少 matchId，无法进入对局')
