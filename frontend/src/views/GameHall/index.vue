@@ -661,11 +661,6 @@ async function handleLogout() {
 .hall-page.is-en .hall-sidebar::before {
   background-image: url('@/assets/friend-list-bg-en.webp');
 }
-.hall-page.is-en .hall-header {
-  position: relative;
-  padding-left: 12px;
-  padding-right: 118px;
-}
 .hall-page.is-en .mode-tag {
   font-size: 15px;
   letter-spacing: 0;
@@ -679,23 +674,10 @@ async function handleLogout() {
   font-size: 11px;
   padding: 0 4px;
 }
-.hall-page.is-en .header-right {
-  gap: 6px;
-}
-.hall-page.is-en .user-name {
-  font-size: 14px;
-}
 .hall-page.is-en .header-right :deep(.el-button) {
   white-space: nowrap;
   font-size: 13px;
-  height: 28px;
-  padding: 4px 8px;
-}
-.hall-page.is-en .header-right :deep(.lang-switch) {
-  position: absolute;
-  right: 12px;
-  top: 18px;
-  z-index: 6;
+  padding: 8px 12px;
 }
 
 .hall-main {
