@@ -19,7 +19,6 @@ export const phrases: Record<string, string> = {
   '删除这个今日形象？': 'Delete this portrait for today?',
   '删除': 'Delete',
   '这个形象正在使用，先打完再删': 'This portrait is in a match. Finish the match before deleting it.',
-  '顾客效果': 'Customer effect',
   '当天生成的形象只保留到今天结束。': 'Portraits made today stay only until the end of the day.',
   '确认这位顾客': 'Confirm this customer',
   '队友已确认': 'Teammate confirmed',
