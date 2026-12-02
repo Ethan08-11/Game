@@ -2,7 +2,7 @@ package cc.shturl.wa.demo.service;
 
 import java.util.Locale;
 
-/** 对外版镜像账号名：HIH 加内部版名字，例如 HIH Ethan。 */
+/** 对外版账号名：内部版名字加 1，例如 Ethan1。旧的 HIH 前缀会去掉。 */
 public final class PublicAccountNames {
     private PublicAccountNames() {
     }
@@ -10,13 +10,16 @@ public final class PublicAccountNames {
     public static String mirrorName(String username, String displayName) {
         String source = username == null || username.isBlank() ? displayName : username;
         String pretty = titleCase(source);
+        if (pretty.regionMatches(true, 0, "HIH ", 0, 4)) {
+            pretty = pretty.substring(4).trim();
+        }
         if (pretty.isEmpty()) {
             return "";
         }
-        if (pretty.regionMatches(true, 0, "HIH ", 0, 4)) {
+        if (pretty.endsWith("1")) {
             return pretty;
         }
-        return "HIH " + pretty;
+        return pretty + "1";
     }
 
     public static String titleCase(String raw) {

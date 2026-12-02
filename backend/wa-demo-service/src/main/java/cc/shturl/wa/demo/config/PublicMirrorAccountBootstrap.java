@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 
 /**
- * 每个内部版账号对应一个对外版账号，名字是 HIH 加原来的名字。密码与头像沿用本人。
+ * 每个内部版账号对应一个对外版账号，名字是原来的名字加 1，例如 Ethan1。密码与头像沿用本人。
+ * 已经建成的 HIH 账号会改成这个名字，不另建一套。
  */
 @Component
 @Order(71)
@@ -43,6 +44,7 @@ public class PublicMirrorAccountBootstrap implements ApplicationRunner {
                 rs.getString("password_hash"),
                 rs.getString("avatar_url"),
                 rs.getString("display_name")));
+        int renamed = renamePublicNames();
         int created = 0;
         for (InternalUser user : internals) {
             if (user.passwordHash == null || user.passwordHash.isBlank()) {
@@ -79,9 +81,54 @@ public class PublicMirrorAccountBootstrap implements ApplicationRunner {
                     """, newId, mirror, newId);
         }
         int linked = linkPublicFriends();
-        if (created > 0 || linked > 0) {
-            log.info("Public mirror accounts created {}, friend rows added {}.", created, linked);
+        if (created > 0 || linked > 0 || renamed > 0) {
+            log.info("Public accounts renamed {}, created {}, friend rows added {}.", renamed, created, linked);
         }
+    }
+
+    /** 对外版现有账号改成名字加 1。HIH Ethan 变成 Ethan1，Valor 变成 Valor1。 */
+    private int renamePublicNames() {
+        List<PublicUser> publicUsers = jdbcTemplate.query("""
+                SELECT u.id, u.username, p.display_name
+                FROM users u
+                LEFT JOIN user_profiles p ON p.user_id = u.id
+                WHERE u.status = 1
+                  AND UPPER(IFNULL(u.audience, 'INTERNAL')) = 'PUBLIC'
+                ORDER BY u.id
+                """, (rs, rowNum) -> new PublicUser(
+                rs.getLong("id"),
+                rs.getString("username"),
+                rs.getString("display_name")));
+        int renamed = 0;
+        for (PublicUser user : publicUsers) {
+            String next = PublicAccountNames.mirrorName(user.username, user.displayName);
+            if (next.length() < 4 || next.length() > 50) {
+                log.warn("Skip public rename for user id {} because the name does not fit.", user.id);
+                continue;
+            }
+            if (next.equals(user.username)) {
+                if (user.displayName == null || !next.equals(user.displayName)) {
+                    jdbcTemplate.update(
+                            "UPDATE user_profiles SET display_name = ? WHERE user_id = ?",
+                            next, user.id);
+                }
+                continue;
+            }
+            Long taken = jdbcTemplate.query(
+                    "SELECT id FROM users WHERE username = ?",
+                    (rs, rowNum) -> rs.getLong("id"), next).stream().findFirst().orElse(null);
+            if (taken != null && taken != user.id) {
+                log.warn("Skip public rename {} to {} because that name is taken.", user.username, next);
+                continue;
+            }
+            jdbcTemplate.update("UPDATE users SET username = ? WHERE id = ?", next, user.id);
+            jdbcTemplate.update(
+                    "UPDATE user_profiles SET display_name = ? WHERE user_id = ?",
+                    next, user.id);
+            renamed++;
+            log.info("Renamed public account {} to {}.", user.username, next);
+        }
+        return renamed;
     }
 
     private int linkPublicFriends() {
@@ -130,5 +177,8 @@ public class PublicMirrorAccountBootstrap implements ApplicationRunner {
     }
 
     private record InternalUser(long id, String username, String passwordHash, String avatarUrl, String displayName) {
+    }
+
+    private record PublicUser(long id, String username, String displayName) {
     }
 }
