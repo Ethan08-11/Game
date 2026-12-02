@@ -54,6 +54,7 @@ import cc.shturl.wa.demo.service.AchievementService;
 import cc.shturl.wa.demo.service.CardCollectionService;
 import cc.shturl.wa.demo.service.ClientNetworkService;
 import cc.shturl.wa.demo.service.GameEdition;
+import cc.shturl.wa.demo.service.DailyPortraitService;
 import cc.shturl.wa.demo.service.GameEditionService;
 import cc.shturl.wa.demo.service.LeaderboardService;
 import cc.shturl.wa.demo.service.MakeupService;
@@ -169,6 +170,7 @@ public class MatchServiceImpl implements MatchService {
     private final AchievementService achievementService;
     private final MakeupService makeupService;
     private final GameEditionService gameEditionService;
+    private final DailyPortraitService dailyPortraitService;
 
     @Override
     @Transactional
@@ -217,6 +219,7 @@ public class MatchServiceImpl implements MatchService {
         Bullies bully = requireBullyForCustomer(customer);
 
         Matches match = buildMatch(roomId, customer, bully, members);
+        match.setPortraitImageUrl(dailyPortraitService.imageForNewMatch(room));
         try {
             matchesMapper.insert(match);
         } catch (DuplicateKeyException exception) {
@@ -289,7 +292,7 @@ public class MatchServiceImpl implements MatchService {
         BullyHud hud = describeBullyHud(match, bully, players);
         StuckCheck stuck = evaluateStuck(match);
         return new MatchStateResp(match.getId(), match.getMatchCode(), match.getRoomId(), match.getStatus(),
-                match.getPhase(), match.getCurrentRound(), match.getVersion(), toCustomerResp(customer, bully),
+                match.getPhase(), match.getCurrentRound(), match.getVersion(), toCustomerResp(customer, bully).withImage(match.getPortraitImageUrl()),
                 match.getBullyId(), match.getBossName(), match.getBossMaxHp(), match.getBossCurrentHp(),
                 match.getBossBaseAttack(), match.getBossCurrentAttack(), round == null ? 0 : round.getCustomerTriggered(),
                 round == null ? null : round.getCustomerEffectType(), round == null ? 0 : round.getCustomerEffectValue(),

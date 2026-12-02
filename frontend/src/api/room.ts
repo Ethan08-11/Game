@@ -42,12 +42,13 @@ export interface RoomDetailResp {
   selectedCustomerName?: string | null
   customerConfirmed?: number
   audience?: string
+  selectedPortraitId?: number | string | null
 }
 
-export function chooseRoomCustomer(roomId: number | string, customerTypeId: number) {
+export function chooseRoomCustomer(roomId: number | string, customerTypeId: number, portraitId: number) {
   return apiCall<RoomDetailResp>(`/rooms/${roomId}/customer`, {
     method: 'POST',
-    body: { customerTypeId },
+    body: { customerTypeId, portraitId },
   })
 }
 

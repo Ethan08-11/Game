@@ -12,6 +12,7 @@ public class Matches extends BaseEntity {
     private String matchCode;
     private Long roomId;
     private Long customerTypeId;
+    private String portraitImageUrl;
     private Long bullyId;
     private String bossName;
     private Integer bossSatisfactionTarget;

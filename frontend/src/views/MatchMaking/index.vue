@@ -217,6 +217,7 @@ const selfIndex = computed(() => displayPlayers.value.findIndex(p => String(p.id
 const mySeatIndex = computed<0 | 1>(() => (selfIndex.value === 1 ? 1 : 0))
 const isSelfReady = computed(() => (mySeatIndex.value === 0 ? room.player1Ready : room.player2Ready))
 const PUBLIC_CUSTOMER_KEY = 'publicSelectedCustomerId'
+const PUBLIC_PORTRAIT_KEY = 'publicSelectedPortraitId'
 const publicEdition = computed(() => user.audience === 'PUBLIC' || room.audience === 'PUBLIC')
 const customerSaving = ref(false)
 const canReady = computed(() => {
@@ -229,10 +230,11 @@ async function applyStoredCustomer() {
   if (!publicEdition.value || !room.roomId || customerSaving.value) return
   const saved = sessionStorage.getItem(PUBLIC_CUSTOMER_KEY) || ''
   if (room.isHost) {
-    if (!saved || saved === String(room.selectedCustomerId || '')) return
+    const portraitId = sessionStorage.getItem(PUBLIC_PORTRAIT_KEY) || ''
+    if (!saved || !portraitId || portraitId === String(room.selectedPortraitId || '')) return
     customerSaving.value = true
     try {
-      const detail = await chooseRoomCustomer(room.roomId, Number(saved))
+      const detail = await chooseRoomCustomer(room.roomId, Number(saved), Number(portraitId))
       room.syncRoomDetail(detail, user.userId, user.username)
     } catch (e: any) {
       ElMessage.error(e?.message || '选择顾客失败')

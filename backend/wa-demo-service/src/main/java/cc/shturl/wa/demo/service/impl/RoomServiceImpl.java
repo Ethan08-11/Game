@@ -28,6 +28,7 @@ import cc.shturl.wa.demo.mapper.RoomInvitesMapper;
 import cc.shturl.wa.demo.mapper.RoomMembersMapper;
 import cc.shturl.wa.demo.mapper.UserMapper;
 import cc.shturl.wa.demo.mapper.CustomerTypesMapper;
+import cc.shturl.wa.demo.service.DailyPortraitService;
 import cc.shturl.wa.demo.service.GameEditionService;
 import cc.shturl.wa.demo.service.MakeupService;
 import cc.shturl.wa.demo.service.MatchService;
@@ -74,6 +75,7 @@ public class RoomServiceImpl implements RoomService {
     private final MakeupService makeupService;
     private final GameEditionService gameEditionService;
     private final CustomerTypesMapper customerTypesMapper;
+    private final DailyPortraitService dailyPortraitService;
 
     @Override
     @Transactional
@@ -311,7 +313,8 @@ public class RoomServiceImpl implements RoomService {
                 selected == null ? null : selected.getCustomerCode(),
                 selected == null ? null : selected.getCustomerName(),
                 room.getCustomerConfirmed() == null ? 0 : room.getCustomerConfirmed(),
-                audience);
+                audience,
+                room.getSelectedPortraitId());
     }
 
     @Override
@@ -374,7 +377,9 @@ public class RoomServiceImpl implements RoomService {
             throw new BusinessException("内部版开局仍由系统抽取顾客");
         }
         CustomerTypes customer = gameEditionService.requirePublicCustomer(request.customerTypeId());
+        dailyPortraitService.requireToday(request.portraitId(), customer.getId());
         room.setSelectedCustomerId(customer.getId());
+        room.setSelectedPortraitId(request.portraitId());
         room.setCustomerConfirmed(0);
         gameRoomsMapper.updateById(room);
         clearReady(roomId);
@@ -405,9 +410,10 @@ public class RoomServiceImpl implements RoomService {
         if (room == null || !gameEditionService.isPublic(room.getHostUserId())) {
             return;
         }
-        if (room.getSelectedCustomerId() == null) {
-            throw new BusinessException("请先选择本局顾客");
+        if (room.getSelectedCustomerId() == null || room.getSelectedPortraitId() == null) {
+            throw new BusinessException("请选择今天已经生成的顾客形象");
         }
+        dailyPortraitService.requireToday(room.getSelectedPortraitId(), room.getSelectedCustomerId());
         if (room.getCustomerConfirmed() == null || room.getCustomerConfirmed() != 1) {
             throw new BusinessException("队友还没确认这位顾客");
         }

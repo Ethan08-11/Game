@@ -15,6 +15,7 @@ interface RequestOptions {
   method?: string
   body?: unknown
   headers?: Record<string, string>
+  timeoutMs?: number
 }
 
 interface ApiResponse<T> {
@@ -78,22 +79,23 @@ export async function refreshAccessTokenForWs(): Promise<string> {
 }
 
 async function request<T>(endpoint: string, options: RequestOptions = {}, skipRefresh = false): Promise<T> {
-  const { method = 'GET', body, headers = {} } = options
+  const { method = 'GET', body, headers = {}, timeoutMs } = options
   const url = `${BASE_URL}${endpoint}`
+  const form = typeof FormData !== 'undefined' && body instanceof FormData
 
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT)
+  const timer = setTimeout(() => controller.abort(), timeoutMs ?? REQUEST_TIMEOUT)
 
   try {
     const res = await fetch(url, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        ...(form ? {} : { 'Content-Type': 'application/json' }),
         'Authorization': `Bearer ${getToken()}`,
         ...headers,
         ...(clientDeviceId() ? { 'X-Client-Device': clientDeviceId() } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      body: form ? body : body ? JSON.stringify(body) : undefined,
       signal: controller.signal,
     })
 
