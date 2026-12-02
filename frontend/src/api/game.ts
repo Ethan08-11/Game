@@ -148,6 +148,26 @@ export async function getCustomerCatalog(): Promise<CustomerApiItem[]> {
   return apiCall('/customers')
 }
 
+export interface DailyPortraitItem extends CustomerApiItem {
+  portraitId?: number | string
+  bizDate?: string
+}
+
+export async function listDailyPortraits(): Promise<DailyPortraitItem[]> {
+  return apiCall('/customers/daily')
+}
+
+export async function createDailyPortrait(customerTypeId: number, file: File): Promise<DailyPortraitItem> {
+  const form = new FormData()
+  form.append('customerTypeId', String(customerTypeId))
+  form.append('file', file)
+  return apiCall('/customers/daily', { method: 'POST', body: form, timeoutMs: 30000 })
+}
+
+export async function deleteDailyPortrait(portraitId: number | string): Promise<void> {
+  await apiCall(`/customers/daily/${portraitId}`, { method: 'DELETE' })
+}
+
 export async function getCustomerCatalogRaw(): Promise<{ code?: number; message?: string; data?: CustomerApiItem[]; success?: boolean }> {
   return apiCall('/customers')
 }

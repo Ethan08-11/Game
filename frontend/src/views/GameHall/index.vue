@@ -41,6 +41,15 @@
         </div>
       </main>
 
+      <button
+        v-if="user.audience === 'PUBLIC'"
+        class="daily-portrait-btn"
+        type="button"
+        :style="{ backgroundImage: `url(${titleBanner})` }"
+        @click="$router.push('/daily-customers')"
+      >
+        {{ t('今日顾客') }}
+      </button>
       <button class="float-btn" :style="cardsBtnStyle">
         <img :src="lang === 'en' ? tujianBtnEn : tujianBtnImg" alt="图鉴" class="tujian-img" />
         <span class="hit-target" @click="$router.push('/cards')"></span>
@@ -123,6 +132,7 @@ import PlayerAvatar from '@/components/PlayerAvatar.vue'
 import LangSwitch from '@/components/LangSwitch.vue'
 import { lang, t } from '@/i18n'
 import startBtnImg from '@/assets/start-btn-v2.webp'
+import titleBanner from '@/assets/title-banner.webp'
 import questBtnImg from '@/assets/quest-btn-v3.webp'
 import questBtnEn from '@/assets/quest-btn-en.webp'
 import customerBtnImg from '@/assets/customer-btn-v3.webp'
@@ -673,6 +683,26 @@ async function handleLogout() {
 .hall-page.is-en .avatar-edit-dot {
   font-size: 11px;
   padding: 0 4px;
+}
+.daily-portrait-btn {
+  position: absolute;
+  left: 470px;
+  top: 118px;
+  z-index: 3;
+  width: 168px;
+  height: 52px;
+  border: none;
+  background-color: transparent;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  color: #4a3520;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hall-page.is-en .daily-portrait-btn {
+  font-size: 14px;
 }
 .hall-page.is-en .header-right :deep(.el-button) {
   white-space: nowrap;

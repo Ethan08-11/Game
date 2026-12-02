@@ -17,6 +17,7 @@ export const useRoomStore = defineStore('room', () => {
   const isConnected = ref<boolean>(false)
   const hostUserId = ref<string>('')
   const selectedCustomerId = ref<string>('')
+  const selectedPortraitId = ref<string>('')
   const selectedCustomerCode = ref<string>('')
   const selectedCustomerName = ref<string>('')
   const customerConfirmed = ref(false)
@@ -84,6 +85,7 @@ export const useRoomStore = defineStore('room', () => {
     roomCode.value = String(detail.roomCode ?? detail.code ?? roomCode.value)
     hostUserId.value = String(detail.hostUserId ?? detail.ownerId ?? detail.createdBy ?? hostUserId.value)
     selectedCustomerId.value = detail.selectedCustomerId == null ? '' : String(detail.selectedCustomerId)
+    selectedPortraitId.value = detail.selectedPortraitId == null ? '' : String(detail.selectedPortraitId)
     selectedCustomerCode.value = detail.selectedCustomerCode || ''
     selectedCustomerName.value = detail.selectedCustomerName || ''
     customerConfirmed.value = detail.customerConfirmed === 1
@@ -217,6 +219,7 @@ export const useRoomStore = defineStore('room', () => {
     roomCode.value = ''
     hostUserId.value = ''
     selectedCustomerId.value = ''
+    selectedPortraitId.value = ''
     selectedCustomerCode.value = ''
     selectedCustomerName.value = ''
     customerConfirmed.value = false
@@ -228,7 +231,7 @@ export const useRoomStore = defineStore('room', () => {
 
   return {
     roomId, roomCode, players, isConnected, hostUserId, currentUserId,
-    selectedCustomerId, selectedCustomerCode, selectedCustomerName, customerConfirmed, audience,
+    selectedCustomerId, selectedPortraitId, selectedCustomerCode, selectedCustomerName, customerConfirmed, audience,
     player1Dept, player2Dept, player1Ready, player2Ready,
     inviteId, invitedBy, matchRoomId, matchId, isHost, firstPlayerIndex,
     depts, bothReady, canStart,

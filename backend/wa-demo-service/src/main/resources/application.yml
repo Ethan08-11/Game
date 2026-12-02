@@ -43,6 +43,11 @@ spring:
         username: ${NACOS_USERNAME:}
         password: ${NACOS_PASSWORD:}
 
+  servlet:
+    multipart:
+      max-file-size: 8MB
+      max-request-size: 8MB
+
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:wa_demo}?useUnicode=true&characterEncoding=utf-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
@@ -99,6 +104,8 @@ app:
     # 本地双窗口联机用 true；Zeabur 生产设 MATCH_ALLOW_SAME_IP=false
     # 关闭后：同一公网 IPv4、同一 IPv6 /64，或同一台电脑的机器码，都不能组队
     allow-same-ip: ${MATCH_ALLOW_SAME_IP:true}
+  daily-portrait:
+    dir: ${DAILY_PORTRAIT_DIR:uploads/daily-portraits}
 
 mybatis-plus:
   mapper-locations: classpath:mapper/**/*.xml

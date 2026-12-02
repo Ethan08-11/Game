@@ -25,6 +25,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '游戏大厅' },
   },
   {
+    path: '/daily-customers',
+    name: 'DailyCustomers',
+    component: () => import('@/views/DailyCustomers/index.vue'),
+    meta: { title: '今日顾客' },
+  },
+  {
     path: '/customer-current',
     name: 'CustomerCurrent',
     component: () => import('@/views/CustomerCurrent/index.vue'),

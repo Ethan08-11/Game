@@ -4,14 +4,15 @@
 
     <section v-if="publicEdition" class="customer-card pick-panel" :style="{ '--panel-bg': `url(${panelBg})` }">
       <div class="card-title" :style="{ backgroundImage: `url(${titleBanner})` }">{{ t('选择本局顾客') }}</div>
-      <div v-if="catalogReady" class="pick-grid">
+      <p v-if="catalogReady && customers.length === 0" class="empty-daily">{{ t('今天还没有顾客形象。请先上传照片生成，再开始游戏。') }}</p>
+      <div v-else-if="catalogReady" class="pick-grid">
         <button
           v-for="customer in customers"
-          :key="customer.customerTypeId ?? customer.customerCode"
+          :key="customer.portraitId ?? customer.customerTypeId"
           type="button"
           class="pick-item"
-          :class="{ on: String(customer.customerTypeId) === selectedCustomerId }"
-          @click="selectedCustomerId = String(customer.customerTypeId ?? '')"
+          :class="{ on: String(customer.portraitId) === selectedPortraitId }"
+          @click="choosePortrait(customer)"
         >
           <img :src="getImageUrl(customer.imageUrl) || ''" :alt="t('顾客形象')" />
           <strong>{{ shownCatalog(customer).name }}</strong>
@@ -21,7 +22,10 @@
         </button>
       </div>
       <div class="card-footer">
-        <button type="button" class="primary-btn" :disabled="!selectedCustomerId || jumping" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="goMatchMaking">
+        <button v-if="catalogReady && customers.length === 0" type="button" class="primary-btn" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="router.push('/daily-customers')">
+          {{ t('去准备今日顾客') }}
+        </button>
+        <button v-else type="button" class="primary-btn" :disabled="!catalogReady || !selectedPortraitId || jumping" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="goMatchMaking">
           {{ jumping ? t('跳转中...') : t('保护我们的顾客') }}
         </button>
       </div>
@@ -85,7 +89,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useGameStore } from '@/store/game'
 import { useUserStore } from '@/store/user'
-import { getCustomerCatalog, type CustomerApiItem } from '@/api'
+import { listDailyPortraits, type CustomerApiItem, type DailyPortraitItem } from '@/api'
 import BackButton from '@/components/BackButton.vue'
 import bg1 from '@/assets/hall-bg.webp'
 import bg2 from '@/assets/hall-bg2.webp'
@@ -101,14 +105,16 @@ const bgNight = bg1
 const bgImage = ref('')
 
 const PUBLIC_CUSTOMER_KEY = 'publicSelectedCustomerId'
+const PUBLIC_PORTRAIT_KEY = 'publicSelectedPortraitId'
 const router = useRouter()
 const game = useGameStore()
 const user = useUserStore()
 const publicEdition = computed(() => user.audience === 'PUBLIC')
 const jumping = ref(false)
-const customers = ref<CustomerApiItem[]>([])
+const customers = ref<DailyPortraitItem[]>([])
 const catalogReady = ref(false)
 const selectedCustomerId = ref(sessionStorage.getItem(PUBLIC_CUSTOMER_KEY) || '')
+const selectedPortraitId = ref(sessionStorage.getItem(PUBLIC_PORTRAIT_KEY) || '')
 const trait = computed(() => game.employerTrait)
 const customerReady = computed(() => {
   const name = (game.employerName || '').trim()
@@ -152,6 +158,11 @@ function formatRate(value?: number) {
 const hour = new Date().getHours()
 bgImage.value = hour >= 6 && hour < 18 ? bgDay : bgNight
 if (!publicEdition.value) void game.loadCurrentCustomer()
+
+function choosePortrait(customer: DailyPortraitItem) {
+  selectedPortraitId.value = String(customer.portraitId ?? '')
+  selectedCustomerId.value = String(customer.customerTypeId ?? '')
+}
 
 function shownCatalog(customer: CustomerApiItem) {
   return localizeCustomer({
@@ -208,7 +219,7 @@ function formatCatalogEffect(customer: CustomerApiItem) {
 onMounted(async () => {
   if (!publicEdition.value) return
   try {
-    customers.value = await getCustomerCatalog()
+    customers.value = await listDailyPortraits()
   } catch {
     customers.value = []
   } finally {
@@ -218,10 +229,13 @@ onMounted(async () => {
 
 async function goMatchMaking() {
   if (jumping.value) return
-  if (publicEdition.value && !selectedCustomerId.value) return
+  if (publicEdition.value && (!selectedCustomerId.value || !selectedPortraitId.value)) return
   jumping.value = true
   try {
-    if (publicEdition.value) sessionStorage.setItem(PUBLIC_CUSTOMER_KEY, selectedCustomerId.value)
+    if (publicEdition.value) {
+      sessionStorage.setItem(PUBLIC_CUSTOMER_KEY, selectedCustomerId.value)
+      sessionStorage.setItem(PUBLIC_PORTRAIT_KEY, selectedPortraitId.value)
+    }
     await router.push({ path: '/matchmaking', query: { openDept: '1' } })
   } finally {
     jumping.value = false
@@ -439,6 +453,12 @@ h1 {
   opacity: 0.55;
   cursor: default;
   transform: none;
+}
+.empty-daily {
+  margin: 24px 8px 8px;
+  color: #4a2c1a;
+  font-size: 18px;
+  text-align: center;
 }
 .pick-panel {
   width: min(92%, 1080px);

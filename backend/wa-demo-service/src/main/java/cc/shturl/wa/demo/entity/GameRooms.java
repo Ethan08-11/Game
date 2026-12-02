@@ -16,6 +16,7 @@ public class GameRooms extends BaseEntity {
     private Integer maxPlayers;
     private Long matchId;
     private Long selectedCustomerId;
+    private Long selectedPortraitId;
     private Integer customerConfirmed;
     private LocalDateTime closedAt;
 }

@@ -31,8 +31,8 @@ export {
 export type { PresenceStatus, Friend, Achievement, LeaderboardEntry, UserProfile, UpdateUserProfilePayload, UserStats, FriendRequestPayload } from './user'
 
 // game
-export { fetchCardList, getAllCards, getCardsByDept, getGameConfig, getDepartments, getCurrentCustomer, getCustomers, getCustomerCatalog, submitGameResult } from './game'
-export type { ApiCard, CustomerApiItem } from './game'
+export { fetchCardList, getAllCards, getCardsByDept, getGameConfig, getDepartments, getCurrentCustomer, getCustomers, getCustomerCatalog, listDailyPortraits, createDailyPortrait, deleteDailyPortrait, submitGameResult } from './game'
+export type { ApiCard, CustomerApiItem, DailyPortraitItem } from './game'
 export type { GameConfig, GameResultPayload, GameResultResponse } from './game'
 
 // match
