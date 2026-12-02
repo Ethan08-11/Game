@@ -13,6 +13,7 @@ import cc.shturl.wa.demo.mapper.PublicDailyPortraitsMapper;
 import cc.shturl.wa.demo.service.support.DailyPortraitDates;
 import cc.shturl.wa.demo.service.support.DailyPortraitPainter;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +41,7 @@ public class DailyPortraitService {
     private final Clock clock;
     private final Path directory;
 
+    @Autowired
     public DailyPortraitService(PublicDailyPortraitsMapper portraitMapper,
                                 CustomerTypesMapper customerTypesMapper,
                                 GameRoomsMapper gameRoomsMapper,
