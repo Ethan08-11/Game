@@ -244,13 +244,13 @@ export const useUserStore = defineStore('user', () => {
     applyAuth(fallback)
   }
 
-  async function register(user: string, pass: string, edition: 'INTERNAL' | 'PUBLIC' = 'INTERNAL') {
+  async function register(user: string, pass: string) {
     friends.value = []
     achievements.value = []
     profile.value = null
     stats.value = null
     myLeaderboardRank.value = null
-    const result = await api.register({ username: user, password: pass, audience: edition })
+    const result = await api.register({ username: user, password: pass, audience: 'PUBLIC' })
     applyAuth(result)
     await loadMe()
     await loadAll().catch(() => {})

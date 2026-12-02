@@ -60,7 +60,7 @@ public class AuthServiceImpl implements AuthService {
         user.setUsername(username);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setStatus(1);
-        user.setAudience(GameEdition.normalize(request.audience()));
+        user.setAudience(GameEdition.PUBLIC);
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException exception) {
