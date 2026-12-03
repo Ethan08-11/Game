@@ -154,7 +154,7 @@ const ringStyle = computed(() => {
 })
 const cardStyle = computed(() => {
   const holeBox = box.value
-  const width = Math.min(360, window.innerWidth - 24)
+  const width = Math.min(240, window.innerWidth - 24)
   if (!holeBox) {
     return { width: `${width}px`, left: '50%', top: '50%', transform: 'translate(-50%, -50%)' }
   }
@@ -201,7 +201,7 @@ onUnmounted(() => {
   color: #4a3018;
   border: 2px solid #c4a15a;
   border-radius: 12px;
-  padding: 14px 14px 10px;
+  padding: 10px 12px 8px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
 }
 .card p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; }

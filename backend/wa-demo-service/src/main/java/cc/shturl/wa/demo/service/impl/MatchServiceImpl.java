@@ -1242,7 +1242,9 @@ public class MatchServiceImpl implements MatchService {
     private CustomerTypes customerForMatch(GameRooms room, List<RoomMembers> members) {
         Long first = members.get(0).getUserId();
         Long second = members.size() > 1 ? members.get(1).getUserId() : null;
-        gameEditionService.requireSameAudience(first, second);
+        if (!tutorialPartners.isPartner(first) && !tutorialPartners.isPartner(second)) {
+            gameEditionService.requireSameAudience(first, second);
+        }
         if (gameEditionService.isPublic(first)) {
             return gameEditionService.requirePublicCustomer(room.getSelectedCustomerId());
         }

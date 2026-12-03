@@ -456,11 +456,16 @@ public class RoomServiceImpl implements RoomService {
             throw new BusinessException("内部版开局仍由系统抽取顾客");
         }
         CustomerTypes customer = gameEditionService.requirePublicCustomer(request.customerTypeId());
-        dailyPortraitService.requireToday(request.portraitId(), customer.getId());
-        room.setSelectedCustomerId(customer.getId());
-        room.setSelectedPortraitId(request.portraitId());
-        room.setCustomerConfirmed(0);
-        gameRoomsMapper.updateById(room);
+        Long portraitId = request.portraitId();
+        if (portraitId != null) {
+            dailyPortraitService.requireToday(portraitId, customer.getId());
+        }
+        String portraitSql = portraitId == null ? "null" : String.valueOf(portraitId);
+        gameRoomsMapper.update(null, Wrappers.<GameRooms>lambdaUpdate()
+                .eq(GameRooms::getId, room.getId())
+                .set(GameRooms::getSelectedCustomerId, customer.getId())
+                .setSql("selected_portrait_id = " + portraitSql)
+                .set(GameRooms::getCustomerConfirmed, 0));
         clearReady(roomId);
         confirmPartnerCustomer(roomId);
         return getRoomDetail(currentUserId, roomId);
@@ -490,10 +495,12 @@ public class RoomServiceImpl implements RoomService {
         if (room == null || !gameEditionService.isPublic(room.getHostUserId())) {
             return;
         }
-        if (room.getSelectedCustomerId() == null || room.getSelectedPortraitId() == null) {
-            throw new BusinessException("请选择今天已经生成的顾客形象");
+        if (room.getSelectedCustomerId() == null) {
+            throw new BusinessException("请选择本局顾客");
         }
-        dailyPortraitService.requireToday(room.getSelectedPortraitId(), room.getSelectedCustomerId());
+        if (room.getSelectedPortraitId() != null) {
+            dailyPortraitService.requireToday(room.getSelectedPortraitId(), room.getSelectedCustomerId());
+        }
         if (room.getCustomerConfirmed() == null || room.getCustomerConfirmed() != 1) {
             throw new BusinessException("队友还没确认这位顾客");
         }

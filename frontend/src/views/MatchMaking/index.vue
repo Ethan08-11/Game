@@ -247,11 +247,14 @@ async function applyStoredCustomer() {
   if (!publicEdition.value || !room.roomId || customerSaving.value) return
   const saved = sessionStorage.getItem(PUBLIC_CUSTOMER_KEY) || ''
   if (room.isHost) {
-    const portraitId = sessionStorage.getItem(PUBLIC_PORTRAIT_KEY) || ''
-    if (!saved || !portraitId || portraitId === String(room.selectedPortraitId || '')) return
+    const portraitRaw = sessionStorage.getItem(PUBLIC_PORTRAIT_KEY) || ''
+    if (!saved) return
+    const sameCustomer = String(room.selectedCustomerId || '') === saved
+    const samePortrait = portraitRaw === String(room.selectedPortraitId || '')
+    if (sameCustomer && samePortrait) return
     customerSaving.value = true
     try {
-      const detail = await chooseRoomCustomer(room.roomId, Number(saved), Number(portraitId))
+      const detail = await chooseRoomCustomer(room.roomId, Number(saved), portraitRaw ? Number(portraitRaw) : null)
       room.syncRoomDetail(detail, user.userId, user.username)
     } catch (e: any) {
       ElMessage.error(e?.message || '选择顾客失败')
