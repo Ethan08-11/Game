@@ -6,6 +6,7 @@ import cc.shturl.wa.demo.dto.req.LoginReq;
 import cc.shturl.wa.demo.dto.req.PublicChangePasswordReq;
 import cc.shturl.wa.demo.dto.req.RefreshTokenReq;
 import cc.shturl.wa.demo.dto.req.RegisterReq;
+import cc.shturl.wa.demo.dto.req.TutorialStepReq;
 import cc.shturl.wa.demo.dto.resp.AuthResp;
 import cc.shturl.wa.demo.dto.resp.UserMeResp;
 import cc.shturl.wa.demo.security.AuthTokenSupport;
@@ -52,6 +53,13 @@ public class AuthController {
     @GetMapping("/me")
     public Result<UserMeResp> me(@RequestHeader("Authorization") String authorization) {
         return Result.ok(authService.me(authTokenSupport.extractBearerToken(authorization)));
+    }
+
+    @PutMapping("/tutorial")
+    public Result<Void> saveTutorial(@RequestHeader("Authorization") String authorization,
+                                     @Valid @RequestBody TutorialStepReq request) {
+        authService.saveTutorialStep(authTokenSupport.requireUserIdFromAccessToken(authorization), request.step());
+        return Result.ok();
     }
 
     /** 登录页修改密码：校验原密码，并确认两次新密码。无需登录态。 */

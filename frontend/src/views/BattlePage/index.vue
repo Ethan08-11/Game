@@ -22,6 +22,7 @@
             ref="bullyHudRef"
             class="bully-status-hud"
             :class="{ 'is-flash': bullyHpFlash, 'is-atk-down': bullyAtkMode === 'down', 'is-atk-up': bullyAtkMode === 'up' }"
+            :data-tutorial="tutorial.step === 'battle-bully' ? 'battle-bully' : (tutorial.step === 'battle-goal' ? 'battle-goal' : undefined)"
           >
             <BullyCard />
           </div>
@@ -68,12 +69,13 @@
             <div class="funds-indicator"><img class="funds-icon" :src="fundsIcon" alt="" />{{ t('调用机会') }} {{ currentFunds }}/{{ fundsCap }}</div>
           </div>
           <div class="hand-actions-row">
-            <button class="finish-btn" type="button" :style="finishBtnStyle" :disabled="!canActWithActivePlayer || bullyFxPlaying || heroFxPlaying" @click="endTurn" :aria-label="t('结束回合')" />
+            <button class="finish-btn" type="button" :data-tutorial="tutorial.step === 'battle-end' ? 'battle-end' : undefined" :style="finishBtnStyle" :disabled="!canActWithActivePlayer || bullyFxPlaying || heroFxPlaying" @click="endTurn" :aria-label="t('结束回合')" />
           </div>
 
           <div
             ref="handCardsRef"
             class="hand-cards"
+            :data-tutorial="tutorial.step === 'battle-play' ? 'battle-play' : undefined"
             :class="{ 'is-waiting': !canRevealHand, 'is-mult': handMultPulse }"
             :style="{ '--card-width': cardWidth + 'px', '--hand-slot-width': handSlotWidth + 'px', '--hand-overlap': handOverlap + 'px', '--cost-top': cardCostTop + 'px', '--cost-left': cardCostLeft + 'px', '--cost-size': cardCostSize + 'px', '--dept-top': cardDeptTop + 'px', '--dept-left': cardDeptLeft + 'px', '--name-top': cardNameTop + 'px', '--name-left': cardNameLeft + 'px', '--desc-top': cardDescTop + 'px', '--desc-left': cardDescLeft + 'px', '--tag-top': cardTagTop + 'px', '--tag-left': cardTagLeft + 'px', '--effect-top': cardEffectTop + 'px', '--effect-left': cardEffectLeft + 'px', '--effect-size': cardEffectSize + 'px' }"
           >
@@ -559,6 +561,7 @@ import { Delete } from '@element-plus/icons-vue'
 import { useGameStore } from '@/store/game'
 import { useRoomStore } from '@/store/room'
 import { useUserStore } from '@/store/user'
+import { useTutorialStore } from '@/store/tutorial'
 //import { abandonMatch, endMatchTurn, getMatchDeck, getMatchDetail, playMatchCard, reconnectMatch } from '@/api'
 import { abandonMatch, cancelStuckMatch, chooseFirstPlayer, declineMatchRevive, endMatchTurn, findSettlementPlayer, getCurrentMatch, getMatchDeck, getMatchDetail, getMatchReviveStatus, getMatchSettlement, playMatchCard, reconnectMatch, requestMatchRevive, unlockedCardFromSettlement } from '@/api'
 import type { PlayCardPayload, UnlockedCollectibleCard } from '@/api'
@@ -666,6 +669,7 @@ const route = useRoute()
 const game = useGameStore()
 const room = useRoomStore()
 const user = useUserStore()
+const tutorial = useTutorialStore()
 const px = (n: number) => `${n}px`
 
 const fireflies = Array.from({ length: 8 }, (_, i) => {
@@ -1575,6 +1579,16 @@ function canAffordCard(card: BattleCard) {
   return !(requiresSelfShield(card) && currentSelfShield.value < 1)
 }
 
+function noteTutorialCard(matchEnded: boolean) {
+  if (!tutorial.is('battle-play')) return
+  tutorial.setStep(matchEnded ? 'hall-quest' : 'battle-end')
+}
+
+function noteTutorialTurn(matchEnded: boolean) {
+  if (!tutorial.is('battle-play') && !tutorial.is('battle-end')) return
+  tutorial.setStep(matchEnded ? 'hall-quest' : 'battle-bully')
+}
+
 async function playCard(card: BattleCard) {
   if (!activeMatchId.value || !canActWithActivePlayer.value) return
   if (!canAffordCard(card)) {
@@ -1598,6 +1612,7 @@ async function playCard(card: BattleCard) {
       }
       console.log(`[调试] 调用 POST /api/matches/${activeMatchId.value}/actions/play-card，参数:`, JSON.stringify(payload, null, 2))
       const res = await playMatchCard(activeMatchId.value, payload)
+      noteTutorialCard(Boolean(res.matchEnded))
       console.log(`[调试] play-card 响应:`, JSON.stringify(res, null, 2))
       console.log(`[调试] boss HP 变化 → beforeValue: ${res.beforeValue}, afterValue: ${res.afterValue}, effects:`, JSON.stringify(res.effects ?? []))
       logMatchEvent('card.played', { ...res, deptType: res.deptType ?? card.dept })
@@ -2740,6 +2755,7 @@ async function endTurn() {
     }
     console.log(`[调试] 调用 POST /api/matches/${activeMatchId.value}/actions/end-turn，参数:`, JSON.stringify(payload, null, 2))
     const res = await endMatchTurn(activeMatchId.value, payload)
+    noteTutorialTurn(Boolean(res.matchEnded))
     console.log(`[调试] end-turn 响应:`, JSON.stringify(res, null, 2))
     logMatchEvent('player.turn.ended', res)
     const attack = extractBossAttack(res)
@@ -2780,6 +2796,7 @@ async function confirmTarget(targetUserId: string) {
       clientActionId: `${room.currentUserId}-${activeMatchId.value}-${Date.now()}`,
       expectedVersion: activeVersion.value,
     })
+    noteTutorialCard(Boolean(res.matchEnded))
     const playedDept = pendingTargetCard.value.dept
     const playedCard = pendingTargetCard.value
     showTargetDialog.value = false
