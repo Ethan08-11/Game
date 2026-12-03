@@ -73,8 +73,10 @@
         <img :src="lang === 'en' ? customerBtnEn : customerBtnImg" alt="顾客图鉴" />
         <span class="hit-target" @click="$router.push('/customer-intro')"></span>
       </button>
-      <button class="start-btn" data-tutorial="hall-start" :style="startBtnStyle">
-        <span class="start-btn-label">{{ t('开始') }}<br>{{ t('游戏') }}</span>
+      <button class="start-btn" :style="startBtnStyle">
+        <span class="start-spotlight" data-tutorial="hall-start">
+          <span class="start-btn-label">{{ t('开始') }}<br>{{ t('游戏') }}</span>
+        </span>
         <span class="hit-target" style="height:140px" @click="startGame"></span>
       </button>
     </div>
@@ -781,6 +783,11 @@ async function handleLogout() {
   line-height: 1.3;
   text-align: center;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+.start-spotlight {
+  display: inline-flex;
+  padding: 18px 28px;
+  pointer-events: none;
 }
 .start-btn:hover {
   transform: scale(1.05);

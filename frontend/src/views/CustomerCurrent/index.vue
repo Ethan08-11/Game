@@ -4,14 +4,13 @@
 
     <section v-if="publicEdition" class="customer-card pick-panel" :style="{ '--panel-bg': `url(${panelBg})` }">
       <div class="card-title" :style="{ backgroundImage: `url(${titleBanner})` }">{{ t('选择本局顾客') }}</div>
-      <p v-if="catalogReady && !hasPortrait" class="empty-daily">{{ t('今天还没有顾客形象。请先在今日顾客上传照片，再回到这里选择。') }}</p>
       <div v-if="catalogReady" class="pick-grid" data-tutorial="pick-portrait">
         <button
           v-for="customer in pickCards"
           :key="customer.key"
           type="button"
           class="pick-item"
-          :class="{ on: customer.portraitId != null && String(customer.portraitId) === selectedPortraitId, locked: customer.portraitId == null }"
+          :class="{ on: isPicked(customer) }"
           @click="choosePortrait(customer)"
         >
           <img :src="getImageUrl(customer.imageUrl) || ''" :alt="t('顾客形象')" />
@@ -22,7 +21,7 @@
         </button>
       </div>
       <div class="card-footer">
-        <button type="button" class="primary-btn" data-tutorial="pick-confirm" :disabled="!catalogReady || !selectedPortraitId || jumping" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="goMatchMaking">
+        <button type="button" class="primary-btn" data-tutorial="pick-confirm" :disabled="!catalogReady || !selectedCustomerId || jumping" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="goMatchMaking">
           {{ jumping ? t('跳转中...') : t('保护我们的顾客') }}
         </button>
       </div>
@@ -84,7 +83,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
 import { useGameStore } from '@/store/game'
 import { useUserStore } from '@/store/user'
 import { getCustomerCatalog, listDailyPortraits, type CustomerApiItem, type DailyPortraitItem } from '@/api'
@@ -144,7 +142,6 @@ const pickCards = computed<PickCard[]>(() => {
   }
   return cards
 })
-const hasPortrait = computed(() => pickCards.value.some(card => card.portraitId != null))
 const selectedCustomerId = ref(sessionStorage.getItem(PUBLIC_CUSTOMER_KEY) || '')
 const selectedPortraitId = ref(sessionStorage.getItem(PUBLIC_PORTRAIT_KEY) || '')
 const trait = computed(() => game.employerTrait)
@@ -191,13 +188,15 @@ const hour = new Date().getHours()
 bgImage.value = hour >= 6 && hour < 18 ? bgDay : bgNight
 if (!publicEdition.value) void game.loadCurrentCustomer()
 
+function isPicked(customer: PickCard) {
+  if (String(customer.customerTypeId ?? '') !== selectedCustomerId.value) return false
+  const portrait = customer.portraitId == null ? '' : String(customer.portraitId)
+  return portrait === selectedPortraitId.value
+}
+
 function choosePortrait(customer: PickCard) {
-  if (customer.portraitId == null) {
-    ElMessage.warning(t('请先在今日顾客生成形象'))
-    return
-  }
-  selectedPortraitId.value = String(customer.portraitId)
   selectedCustomerId.value = String(customer.customerTypeId ?? '')
+  selectedPortraitId.value = customer.portraitId == null ? '' : String(customer.portraitId)
   if (tutorial.is('pick-portrait')) tutorial.setStep('pick-confirm')
 }
 
@@ -272,23 +271,20 @@ onMounted(async () => {
   }
 })
 
-watch([catalogReady, hasPortrait], () => {
+watch(catalogReady, () => {
   if (!tutorial.is('pick-portrait')) return
-  if (!publicEdition.value) {
-    tutorial.hint = 'internal'
-    return
-  }
-  tutorial.hint = catalogReady.value && !hasPortrait.value ? 'no-portrait' : ''
+  tutorial.hint = publicEdition.value ? '' : 'internal'
 }, { immediate: true })
 
 async function goMatchMaking() {
   if (jumping.value) return
-  if (publicEdition.value && (!selectedCustomerId.value || !selectedPortraitId.value)) return
+  if (publicEdition.value && !selectedCustomerId.value) return
   jumping.value = true
   try {
     if (publicEdition.value) {
       sessionStorage.setItem(PUBLIC_CUSTOMER_KEY, selectedCustomerId.value)
-      sessionStorage.setItem(PUBLIC_PORTRAIT_KEY, selectedPortraitId.value)
+      if (selectedPortraitId.value) sessionStorage.setItem(PUBLIC_PORTRAIT_KEY, selectedPortraitId.value)
+      else sessionStorage.removeItem(PUBLIC_PORTRAIT_KEY)
     }
     if (tutorial.is('pick-portrait') || tutorial.is('pick-confirm')) tutorial.setStep('room-invite')
     const duringTutorial = tutorial.is('room-invite')

@@ -45,10 +45,10 @@ export interface RoomDetailResp {
   selectedPortraitId?: number | string | null
 }
 
-export function chooseRoomCustomer(roomId: number | string, customerTypeId: number, portraitId: number) {
+export function chooseRoomCustomer(roomId: number | string, customerTypeId: number, portraitId?: number | null) {
   return apiCall<RoomDetailResp>(`/rooms/${roomId}/customer`, {
     method: 'POST',
-    body: { customerTypeId, portraitId },
+    body: { customerTypeId, portraitId: portraitId ?? null },
   })
 }
 

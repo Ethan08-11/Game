@@ -46,13 +46,17 @@ public class TutorialPartnerBootstrap implements ApplicationRunner {
                     .eq(User::getUsername, username)
                     .last("LIMIT 1"));
             if (existing != null) {
+                if (!GameEdition.PUBLIC.equals(existing.getAudience())) {
+                    existing.setAudience(GameEdition.PUBLIC);
+                    userMapper.updateById(existing);
+                }
                 continue;
             }
             User user = new User();
             user.setUsername(username);
             user.setPasswordHash(passwordEncoder.encode(UUID.randomUUID().toString()));
             user.setStatus(1);
-            user.setAudience(GameEdition.INTERNAL);
+            user.setAudience(GameEdition.PUBLIC);
             user.setPortraitCreator(0);
             user.setTutorialStep("done");
             userMapper.insert(user);
