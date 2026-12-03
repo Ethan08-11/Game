@@ -38,6 +38,7 @@ import cc.shturl.wa.demo.service.RoomPresenceCleanupService;
 import cc.shturl.wa.demo.service.RoomService;
 import cc.shturl.wa.demo.service.UserPresenceService;
 import cc.shturl.wa.demo.service.ClientNetworkService;
+import cc.shturl.wa.demo.service.TutorialPartners;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -76,6 +77,7 @@ public class RoomServiceImpl implements RoomService {
     private final GameEditionService gameEditionService;
     private final CustomerTypesMapper customerTypesMapper;
     private final DailyPortraitService dailyPortraitService;
+    private final TutorialPartners tutorialPartners;
 
     @Override
     @Transactional
@@ -295,9 +297,12 @@ public class RoomServiceImpl implements RoomService {
                     String username = user != null && user.getUsername() != null
                             ? user.getUsername()
                             : "玩家" + member.getUserId();
+                    String shown = tutorialPartners.isPartner(member.getUserId())
+                            ? TutorialPartners.DISPLAY_NAME
+                            : username;
                     return new RoomMemberResp(member.getId(), member.getRoomId(), member.getUserId(),
                             member.getSeatNo(), member.getDeptType(), member.getReadyStatus(), member.getOnlineStatus(),
-                            username, username, user != null ? user.getAvatarUrl() : null,
+                            username, shown, user != null ? user.getAvatarUrl() : null,
                             member.getMakeupOptIn() == null ? 0 : member.getMakeupOptIn());
                 })
                 .toList();
@@ -341,12 +346,84 @@ public class RoomServiceImpl implements RoomService {
 
     @Override
     @Transactional
+    public RoomDetailResp seatTutorialPartner(Long currentUserId) {
+        User host = requireUser(currentUserId);
+        if (host.getTutorialStep() == null || "done".equals(host.getTutorialStep())) {
+            throw new BusinessException("教学已经结束");
+        }
+        cleanupStaleMemberships(currentUserId);
+        RoomDetailResp current = getCurrentRoom(currentUserId);
+        if (current != null && isMatchActive(current.matchId())) {
+            throw new BusinessException("对局进行中");
+        }
+        if (current != null && current.members().stream().anyMatch(member -> tutorialPartners.isPartner(member.userId()))) {
+            return current;
+        }
+        if (current != null) {
+            closeRoom(current.id(), currentUserId, "tutorial_partner");
+        }
+        Long partnerId = null;
+        String lockValue = null;
+        try {
+            for (Long candidate : tutorialPartners.ids()) {
+                String value = distributedLock.tryLock("room:user:" + candidate, 10);
+                if (value == null || !reclaimIdlePartner(candidate)) {
+                    if (value != null) {
+                        distributedLock.unlock("room:user:" + candidate, value);
+                    }
+                    continue;
+                }
+                partnerId = candidate;
+                lockValue = value;
+                break;
+            }
+            if (partnerId == null) {
+                throw new BusinessException("人机搭档都在陪别人，请稍后再试");
+            }
+            GameRooms room = createRoom(currentUserId);
+            addRoomMember(room.getId(), currentUserId, 1);
+            addRoomMember(room.getId(), partnerId, 2);
+            room.setPlayerCount(2);
+            room.setStatus(1);
+            gameRoomsMapper.updateById(room);
+            notificationService.notifyUser(currentUserId, toWsPayload("room.created", java.util.Map.of(
+                    "roomId", room.getId(),
+                    "roomCode", room.getRoomCode(),
+                    "hostUserId", currentUserId)));
+            return getRoomDetail(currentUserId, room.getId());
+        } finally {
+            if (partnerId != null && lockValue != null) {
+                distributedLock.unlock("room:user:" + partnerId, lockValue);
+            }
+        }
+    }
+
+    private boolean reclaimIdlePartner(Long partnerId) {
+        List<RoomMembers> memberships = roomMembersMapper.selectList(Wrappers.<RoomMembers>lambdaQuery()
+                .eq(RoomMembers::getUserId, partnerId)
+                .isNull(RoomMembers::getLeftAt));
+        for (RoomMembers membership : memberships) {
+            GameRooms room = gameRoomsMapper.selectById(membership.getRoomId());
+            if (room == null || room.getClosedAt() != null || room.getStatus() == null || room.getStatus() >= 3) {
+                continue;
+            }
+            if (isMatchActive(room.getMatchId())) {
+                return false;
+            }
+            closeRoom(room.getId(), partnerId, "partner_reclaim");
+        }
+        return true;
+    }
+
+    @Override
+    @Transactional
     public RoomDetailResp setDepartment(Long currentUserId, Long roomId, RoomDeptReq request) {
         requireOpenRoom(roomId);
         RoomMembers member = requireMember(roomId, currentUserId);
         String deptType = normalizeDeptType(request.deptType());
         member.setDeptType(deptType);
         roomMembersMapper.updateById(member);
+        mirrorPartnerDepartment(roomId, currentUserId, deptType);
         roomEventPublisher.publishDepartmentChanged(new RoomMemberDepartmentChangedEvent(
                 UUID.randomUUID().toString().replace("-", ""),
                 roomId,
@@ -383,6 +460,7 @@ public class RoomServiceImpl implements RoomService {
         room.setCustomerConfirmed(0);
         gameRoomsMapper.updateById(room);
         clearReady(roomId);
+        confirmPartnerCustomer(roomId);
         return getRoomDetail(currentUserId, roomId);
     }
 
@@ -426,6 +504,48 @@ public class RoomServiceImpl implements RoomService {
                 .set(RoomMembers::getReadyStatus, 0));
     }
 
+    private void confirmPartnerCustomer(Long roomId) {
+        RoomMembers partner = partnerMember(roomId);
+        if (partner == null) {
+            return;
+        }
+        GameRooms room = gameRoomsMapper.selectById(roomId);
+        if (room == null) {
+            return;
+        }
+        room.setCustomerConfirmed(1);
+        gameRoomsMapper.updateById(room);
+        if (partner.getDeptType() != null && !partner.getDeptType().isBlank()) {
+            partner.setReadyStatus(1);
+            roomMembersMapper.updateById(partner);
+        }
+    }
+
+    private void mirrorPartnerDepartment(Long roomId, Long actorUserId, String deptType) {
+        if (tutorialPartners.isPartner(actorUserId)) {
+            return;
+        }
+        RoomMembers partner = partnerMember(roomId);
+        if (partner == null) {
+            return;
+        }
+        partner.setDeptType(DEPT_SALES.equals(deptType) ? DEPT_PURCHASE : DEPT_SALES);
+        partner.setReadyStatus(1);
+        roomMembersMapper.updateById(partner);
+    }
+
+    private RoomMembers partnerMember(Long roomId) {
+        List<RoomMembers> members = roomMembersMapper.selectList(Wrappers.<RoomMembers>lambdaQuery()
+                .eq(RoomMembers::getRoomId, roomId)
+                .isNull(RoomMembers::getLeftAt));
+        for (RoomMembers member : members) {
+            if (tutorialPartners.isPartner(member.getUserId())) {
+                return member;
+            }
+        }
+        return null;
+    }
+
     @Override
     @Transactional
     public RoomDetailResp setReady(Long currentUserId, Long roomId) {
@@ -446,7 +566,7 @@ public class RoomServiceImpl implements RoomService {
                 && beforeReady.members().stream()
                 .filter(item -> item.userId() != null && !item.userId().equals(currentUserId))
                 .allMatch(item -> item.readyStatus() != null && item.readyStatus() == 1);
-        if (otherReady) {
+        if (otherReady && !tutorialPartners.isPartner(currentUserId) && !tutorialPartners.isPartner(otherId)) {
             clientNetworkService.requireDistinctNetwork(currentUserId, otherId);
         }
         member.setReadyStatus(1);
@@ -462,7 +582,9 @@ public class RoomServiceImpl implements RoomService {
                 allReady,
                 System.currentTimeMillis()));
         if (allReady) {
-            clientNetworkService.requireDistinctNetwork(currentUserId, otherId);
+            if (!tutorialPartners.isPartner(currentUserId) && !tutorialPartners.isPartner(otherId)) {
+                clientNetworkService.requireDistinctNetwork(currentUserId, otherId);
+            }
             matchService.initializeMatch(roomId);
             return getRoomDetail(currentUserId, roomId);
         }

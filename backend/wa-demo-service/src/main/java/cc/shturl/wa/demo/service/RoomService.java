@@ -25,4 +25,5 @@ public interface RoomService {
     RoomDetailResp setReady(Long currentUserId, Long roomId);
     RoomDetailResp setMakeup(Long currentUserId, Long roomId, RoomMakeupReq request);
     RoomDetailResp leaveRoom(Long currentUserId, Long roomId);
+    RoomDetailResp seatTutorialPartner(Long currentUserId);
 }

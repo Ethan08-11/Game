@@ -296,6 +296,9 @@ public class AuthServiceImpl implements AuthService {
             if (other.getId() == null || !audience.equals(gameEditionService.audienceOf(other.getId()))) {
                 continue;
             }
+            if (cc.shturl.wa.demo.service.TutorialPartners.isPartnerUsername(other.getUsername())) {
+                continue;
+            }
             Friendships friendships = new Friendships();
             friendships.setUserId(newUserId);
             friendships.setFriendId(other.getId());

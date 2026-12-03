@@ -11,6 +11,7 @@ import cc.shturl.wa.demo.service.RoomNotificationService;
 import cc.shturl.wa.demo.service.RoomPresenceCleanupService;
 import cc.shturl.wa.demo.service.RoomWebSocketSessionService;
 import cc.shturl.wa.demo.service.UserPresenceService;
+import cc.shturl.wa.demo.service.TutorialPartners;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
@@ -42,6 +43,7 @@ public class RoomPresenceCleanupServiceImpl implements RoomPresenceCleanupServic
     private final UserPresenceService userPresenceService;
     private final MatchService matchService;
     private final RoomNotificationService notificationService;
+    private final TutorialPartners tutorialPartners;
     private final ConcurrentHashMap<Long, ScheduledFuture<?>> pendingDisconnects = new ConcurrentHashMap<>();
     private final ScheduledExecutorService disconnectGraceExecutor = Executors.newSingleThreadScheduledExecutor(runnable -> {
         Thread thread = new Thread(runnable, "ws-disconnect-grace");
@@ -97,7 +99,7 @@ public class RoomPresenceCleanupServiceImpl implements RoomPresenceCleanupServic
         List<RoomMembers> activeMembers = roomMembersMapper.selectList(Wrappers.<RoomMembers>lambdaQuery()
                 .isNull(RoomMembers::getLeftAt));
         for (RoomMembers member : activeMembers) {
-            if (member.getUserId() == null) {
+            if (member.getUserId() == null || tutorialPartners.isPartner(member.getUserId())) {
                 continue;
             }
             GameRooms room = gameRoomsMapper.selectById(member.getRoomId());

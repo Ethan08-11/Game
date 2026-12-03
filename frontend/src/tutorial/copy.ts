@@ -26,12 +26,12 @@ const TEXT: Record<string, { zh: string; en: string }> = {
     en: 'Then tap Protect our customer.',
   },
   'room-invite': {
-    zh: '在好友列表点一位在线好友，发出邀请。需要另一台设备、另一个网络。同一台电脑或同一网络不能组队。',
-    en: 'Tap an online friend to invite them. Use another device and another network. The same computer or the same network cannot team up.',
+    zh: '点「人机队友」。会有一位搭档进房，对局里按正常规则出牌，帮你一起打赢。',
+    en: 'Tap AI teammate. A partner joins the room, plays cards by the normal rules, and helps you win.',
   },
   'room-invite:no-friend': {
-    zh: '好友列表是空的。先加一位好友，用另一台设备、另一个网络上线后再邀请。同一台电脑或同一网络不能组队。',
-    en: 'The friend list is empty. Add a friend, then invite them from another device and another network.',
+    zh: '点「人机队友」。不需要真实好友，搭档会自己出牌。',
+    en: 'Tap AI teammate. You do not need a real friend. The partner plays cards on their own.',
   },
   'room-dept': {
     zh: '点「选择部门」。销售血值 50，采购血值 75。',
