@@ -75,7 +75,10 @@ function word(key: string) {
 }
 
 function documentBlocked() {
-  return Boolean(document.querySelector('.el-overlay, .reconnect-overlay, .void-blocked-overlay'))
+  return Array.from(document.querySelectorAll('.el-overlay, .reconnect-overlay, .void-blocked-overlay')).some((node) => {
+    const style = window.getComputedStyle(node)
+    return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) !== 0
+  })
 }
 
 function findTarget(): HTMLElement | null {
@@ -100,7 +103,9 @@ function measure() {
     liveHint.value = tutorial.step === 'battle-play' ? 'first-player' : ''
   }
   if (tutorial.step === 'room-dept' && document.querySelector('.dept-modal')) liveHint.value = 'dept-modal'
-  layerZ.value = document.querySelector('.first-player-overlay') ? 100001 : 2600
+  layerZ.value = route.path.startsWith('/battle')
+    ? 200001
+    : (document.querySelector('.first-player-overlay') ? 100001 : 2600)
   const target = findTarget()
   if (!target) {
     box.value = null

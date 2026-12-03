@@ -88,7 +88,7 @@ public class TutorialPartnerBrain {
         }
         int played = 0;
         Set<Long> skipped = new HashSet<>();
-        while (played < 5) {
+        while (played < 8) {
             turn = loadTurn(matchId, partnerIds);
             if (turn == null) {
                 return;
@@ -154,8 +154,9 @@ public class TutorialPartnerBrain {
                 continue;
             }
             List<String> types = effects.stream().map(CardEffects::getEffectType).toList();
+            List<Integer> values = effects.stream().map(CardEffects::getValue).toList();
             boolean needsTarget = effects.stream().anyMatch(effect -> "ANY_PLAYER".equals(effect.getEffectScope()));
-            choices.add(new Candidate(instance.getId(), card.getCost() == null ? 0 : card.getCost(), types, needsTarget));
+            choices.add(new Candidate(instance.getId(), card.getCost() == null ? 0 : card.getCost(), types, values, needsTarget));
         }
         return choices;
     }

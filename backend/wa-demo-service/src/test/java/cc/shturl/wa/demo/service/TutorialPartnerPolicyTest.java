@@ -27,6 +27,24 @@ class TutorialPartnerPolicyTest {
     }
 
     @Test
+    void prefersTheBiggerHit() {
+        TutorialPartnerPolicy.Candidate small = new TutorialPartnerPolicy.Candidate(1, 1, List.of("DAMAGE_BOSS"), List.of(2), false);
+        TutorialPartnerPolicy.Candidate big = new TutorialPartnerPolicy.Candidate(2, 2, List.of("DAMAGE_BOSS"), List.of(8), false);
+        TutorialPartnerPolicy.Candidate chosen = TutorialPartnerPolicy.best(
+                List.of(small, big), 3, 40, 50, 60, 75);
+        assertThat(chosen).isEqualTo(big);
+    }
+
+    @Test
+    void playsAMultiplierBeforeTheHit() {
+        TutorialPartnerPolicy.Candidate multiply = card(1, 1, "MULTIPLY_NEXT_CARD");
+        TutorialPartnerPolicy.Candidate damage = card(2, 1, "DAMAGE_BOSS");
+        TutorialPartnerPolicy.Candidate chosen = TutorialPartnerPolicy.best(
+                List.of(damage, multiply), 3, 40, 50, 60, 75);
+        assertThat(chosen).isEqualTo(multiply);
+    }
+
+    @Test
     void neverPlaysACardThatHurtsTheTeam() {
         TutorialPartnerPolicy.Candidate hurt = card(1, 1, "DAMAGE_PLAYER");
         TutorialPartnerPolicy.Candidate bossHeal = card(2, 1, "HEAL_BOSS");
