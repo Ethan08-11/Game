@@ -29,6 +29,7 @@ import cc.shturl.wa.demo.mapper.RoomMembersMapper;
 import cc.shturl.wa.demo.mapper.UserMapper;
 import cc.shturl.wa.demo.mapper.CustomerTypesMapper;
 import cc.shturl.wa.demo.service.DailyPortraitService;
+import cc.shturl.wa.demo.service.GameEdition;
 import cc.shturl.wa.demo.service.GameEditionService;
 import cc.shturl.wa.demo.service.MakeupService;
 import cc.shturl.wa.demo.service.MatchService;
@@ -349,6 +350,9 @@ public class RoomServiceImpl implements RoomService {
     @Transactional
     public RoomDetailResp seatTutorialPartner(Long currentUserId) {
         User host = requireUser(currentUserId);
+        if (!GameEdition.isPublic(host.getAudience())) {
+            throw new BusinessException("当前版本没有教学");
+        }
         boolean tutorialOpen = host.getTutorialStep() != null && !"done".equals(host.getTutorialStep());
         if (!tutorialOpen && !TutorialTesters.isTester(host.getUsername())) {
             throw new BusinessException("教学已经结束");
