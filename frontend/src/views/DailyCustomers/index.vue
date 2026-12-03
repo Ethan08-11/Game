@@ -23,6 +23,9 @@
         <button type="submit" class="primary-btn" :disabled="generating" :style="{ backgroundImage: `url(${titleBanner})` }">
           {{ generating ? t('生成中...') : t('生成形象') }}
         </button>
+        <button v-if="portraits.length" type="button" class="primary-btn" :style="{ backgroundImage: `url(${titleBanner})` }" @click="router.push('/customer-current')">
+          {{ t('去选择本局顾客') }}
+        </button>
       </form>
 
       <div v-if="ready" class="pick-grid">

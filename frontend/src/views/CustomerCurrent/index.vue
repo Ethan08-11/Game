@@ -4,14 +4,14 @@
 
     <section v-if="publicEdition" class="customer-card pick-panel" :style="{ '--panel-bg': `url(${panelBg})` }">
       <div class="card-title" :style="{ backgroundImage: `url(${titleBanner})` }">{{ t('选择本局顾客') }}</div>
-      <p v-if="catalogReady && customers.length === 0" class="empty-daily">{{ t('今天还没有顾客形象。请先上传照片生成，再开始游戏。') }}</p>
-      <div v-else-if="catalogReady" class="pick-grid">
+      <p v-if="catalogReady && !hasPortrait" class="empty-daily">{{ t('今天还没有顾客形象。请先在今日顾客上传照片，再回到这里选择。') }}</p>
+      <div v-if="catalogReady" class="pick-grid">
         <button
-          v-for="customer in customers"
-          :key="customer.portraitId ?? customer.customerTypeId"
+          v-for="customer in pickCards"
+          :key="customer.key"
           type="button"
           class="pick-item"
-          :class="{ on: String(customer.portraitId) === selectedPortraitId }"
+          :class="{ on: customer.portraitId != null && String(customer.portraitId) === selectedPortraitId, locked: customer.portraitId == null }"
           @click="choosePortrait(customer)"
         >
           <img :src="getImageUrl(customer.imageUrl) || ''" :alt="t('顾客形象')" />
@@ -22,10 +22,7 @@
         </button>
       </div>
       <div class="card-footer">
-        <button v-if="catalogReady && customers.length === 0" type="button" class="primary-btn" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="router.push('/daily-customers')">
-          {{ t('去准备今日顾客') }}
-        </button>
-        <button v-else type="button" class="primary-btn" :disabled="!catalogReady || !selectedPortraitId || jumping" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="goMatchMaking">
+        <button type="button" class="primary-btn" :disabled="!catalogReady || !selectedPortraitId || jumping" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="goMatchMaking">
           {{ jumping ? t('跳转中...') : t('保护我们的顾客') }}
         </button>
       </div>
@@ -87,9 +84,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 import { useGameStore } from '@/store/game'
 import { useUserStore } from '@/store/user'
-import { listDailyPortraits, type CustomerApiItem, type DailyPortraitItem } from '@/api'
+import { getCustomerCatalog, listDailyPortraits, type CustomerApiItem, type DailyPortraitItem } from '@/api'
 import BackButton from '@/components/BackButton.vue'
 import bg1 from '@/assets/hall-bg.webp'
 import bg2 from '@/assets/hall-bg2.webp'
@@ -111,8 +109,40 @@ const game = useGameStore()
 const user = useUserStore()
 const publicEdition = computed(() => user.audience === 'PUBLIC')
 const jumping = ref(false)
-const customers = ref<DailyPortraitItem[]>([])
+const catalog = ref<CustomerApiItem[]>([])
+const portraits = ref<DailyPortraitItem[]>([])
 const catalogReady = ref(false)
+type PickCard = CustomerApiItem & { key: string; portraitId?: number | string }
+const pickCards = computed<PickCard[]>(() => {
+  const cards: PickCard[] = []
+  const used = new Set<string>()
+  for (const customer of catalog.value) {
+    const mine = portraits.value.filter(item => String(item.customerTypeId) === String(customer.customerTypeId))
+    if (mine.length === 0) {
+      cards.push({ ...customer, key: `type-${customer.customerTypeId ?? customer.customerCode}` })
+      continue
+    }
+    for (const portrait of mine) {
+      used.add(String(portrait.portraitId))
+      cards.push({
+        ...customer,
+        imageUrl: portrait.imageUrl || customer.imageUrl,
+        key: `portrait-${portrait.portraitId}`,
+        portraitId: portrait.portraitId,
+      })
+    }
+  }
+  for (const portrait of portraits.value) {
+    if (portrait.portraitId == null || used.has(String(portrait.portraitId))) continue
+    cards.push({
+      ...portrait,
+      key: `portrait-${portrait.portraitId}`,
+      portraitId: portrait.portraitId,
+    })
+  }
+  return cards
+})
+const hasPortrait = computed(() => pickCards.value.some(card => card.portraitId != null))
 const selectedCustomerId = ref(sessionStorage.getItem(PUBLIC_CUSTOMER_KEY) || '')
 const selectedPortraitId = ref(sessionStorage.getItem(PUBLIC_PORTRAIT_KEY) || '')
 const trait = computed(() => game.employerTrait)
@@ -159,8 +189,12 @@ const hour = new Date().getHours()
 bgImage.value = hour >= 6 && hour < 18 ? bgDay : bgNight
 if (!publicEdition.value) void game.loadCurrentCustomer()
 
-function choosePortrait(customer: DailyPortraitItem) {
-  selectedPortraitId.value = String(customer.portraitId ?? '')
+function choosePortrait(customer: PickCard) {
+  if (customer.portraitId == null) {
+    ElMessage.warning(t('请先在今日顾客生成形象'))
+    return
+  }
+  selectedPortraitId.value = String(customer.portraitId)
   selectedCustomerId.value = String(customer.customerTypeId ?? '')
 }
 
@@ -219,9 +253,17 @@ function formatCatalogEffect(customer: CustomerApiItem) {
 onMounted(async () => {
   if (!publicEdition.value) return
   try {
-    customers.value = await listDailyPortraits()
+    const [types, today] = await Promise.all([getCustomerCatalog(), listDailyPortraits()])
+    catalog.value = types
+    portraits.value = today
+    const stillThere = today.some(item => String(item.portraitId) === selectedPortraitId.value)
+    if (!stillThere) {
+      selectedPortraitId.value = ''
+      selectedCustomerId.value = ''
+    }
   } catch {
-    customers.value = []
+    catalog.value = []
+    portraits.value = []
   } finally {
     catalogReady.value = true
   }
@@ -488,6 +530,9 @@ h1 {
 .pick-item.on {
   border-color: #8b6914;
   background: rgba(255, 244, 214, 0.95);
+}
+.pick-item.locked {
+  cursor: default;
 }
 .pick-item img {
   width: 100%;
