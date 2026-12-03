@@ -36,6 +36,7 @@ export const useUserStore = defineStore('user', () => {
   const username = ref<string>(formatPlayerName(localStorage.getItem('loginUsername') || ''))
   const avatar = ref<string>('')
   const audience = ref<'INTERNAL' | 'PUBLIC'>(localStorage.getItem('gameAudience') === 'PUBLIC' ? 'PUBLIC' : 'INTERNAL')
+  const portraitCreator = ref(localStorage.getItem('portraitCreator') === '1')
   const friends = ref<Friend[]>([])
   const points = ref<number>(0)
   const money = ref<number>(0)
@@ -291,6 +292,7 @@ export const useUserStore = defineStore('user', () => {
       money.value = me.money ?? 0
       points.value = me.points ?? 0
       setAudience(me.audience)
+      setPortraitCreator(me.portraitCreator)
     } catch { /* token 无效时不做额外处理 */ }
   }
 
@@ -305,6 +307,7 @@ export const useUserStore = defineStore('user', () => {
     username.value = ''
     avatar.value = ''
     audience.value = 'INTERNAL'
+    portraitCreator.value = false
     points.value = 0
     money.value = 0
     achievements.value = []
@@ -317,6 +320,7 @@ export const useUserStore = defineStore('user', () => {
     localStorage.removeItem('refreshToken')
     localStorage.removeItem('loginUsername')
     localStorage.removeItem('gameAudience')
+    localStorage.removeItem('portraitCreator')
     api.logout().catch(() => {})
   }
 
@@ -325,8 +329,13 @@ export const useUserStore = defineStore('user', () => {
     localStorage.setItem('gameAudience', audience.value)
   }
 
+  function setPortraitCreator(value?: boolean) {
+    portraitCreator.value = value === true
+    localStorage.setItem('portraitCreator', portraitCreator.value ? '1' : '0')
+  }
+
   return {
-    token, userId, username, avatar, audience, friends, points, money, achievements, profile, stats, myLeaderboardRank, isLoggedIn,
+    token, userId, username, avatar, audience, portraitCreator, friends, points, money, achievements, profile, stats, myLeaderboardRank, isLoggedIn,
     login, register, refreshToken, logout, loadMe,
     loadProfile, updateProfile, loadStats, loadMyLeaderboardRank,
     loadFriends, addFriend, sendFriendRequest, acceptFriendRequest, deleteFriend, updateFriendOnline, updateFriendPresence,

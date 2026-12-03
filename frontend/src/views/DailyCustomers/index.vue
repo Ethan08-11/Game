@@ -158,7 +158,8 @@ async function remove(item: DailyPortraitItem) {
 }
 
 onMounted(async () => {
-  if (user.audience !== 'PUBLIC') {
+  await user.loadMe()
+  if (user.audience !== 'PUBLIC' || !user.portraitCreator) {
     await router.replace('/game-hall')
     return
   }

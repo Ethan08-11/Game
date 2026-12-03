@@ -38,6 +38,7 @@ export interface MeInfo {
   money: number
   points: number
   audience?: 'INTERNAL' | 'PUBLIC' | string
+  portraitCreator?: boolean
 }
 
 export interface AuthResult {
