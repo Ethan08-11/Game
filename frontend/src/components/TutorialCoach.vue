@@ -27,6 +27,7 @@ import { useRoute } from 'vue-router'
 import { lang } from '@/i18n'
 import { tutorialCopy } from '@/tutorial/copy'
 import { useTutorialStore, type TutorialStep } from '@/store/tutorial'
+import { useUserStore } from '@/store/user'
 
 const PAGE: Partial<Record<TutorialStep, string>> = {
   'hall-gold': '/game-hall',
@@ -48,6 +49,7 @@ const ACK: TutorialStep[] = ['hall-gold', 'battle-goal', 'battle-bully']
 
 const route = useRoute()
 const tutorial = useTutorialStore()
+const user = useUserStore()
 const box = ref<{ top: number; left: number; width: number; height: number } | null>(null)
 const liveHint = ref('')
 const layerZ = ref(2600)
@@ -61,7 +63,7 @@ const onPage = computed(() => {
   return route.path === page
 })
 
-const visible = computed(() => onPage.value && !paused.value)
+const visible = computed(() => user.audience === 'PUBLIC' && onPage.value && !paused.value)
 
 const showAck = computed(() => ACK.includes(tutorial.step))
 const message = computed(() => {

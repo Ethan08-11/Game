@@ -333,12 +333,18 @@ public class AuthServiceImpl implements AuthService {
         if (user == null) {
             throw new BusinessException("用户不存在");
         }
+        if (!GameEdition.isPublic(user.getAudience())) {
+            step = "done";
+        }
         userMapper.update(null, Wrappers.<User>lambdaUpdate()
                 .eq(User::getId, userId)
                 .set(User::getTutorialStep, step));
     }
 
     private static String tutorialStepOf(User user) {
+        if (!GameEdition.isPublic(user.getAudience())) {
+            return "done";
+        }
         String step = user.getTutorialStep();
         return step == null || step.isBlank() ? "done" : step;
     }

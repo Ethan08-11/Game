@@ -293,12 +293,16 @@ export const useUserStore = defineStore('user', () => {
       setAudience(me.audience)
       setPortraitCreator(me.portraitCreator)
       const tutorial = useTutorialStore()
-      tutorial.adopt(me.tutorialStep)
-      if (String(me.username || '').trim().toLowerCase() === 'ethan1'
-          && me.tutorialStep
-          && me.tutorialStep !== 'done') {
-        tutorial.hidden = false
-        sessionStorage.removeItem('tutorialHidden')
+      if (me.audience !== 'PUBLIC') {
+        tutorial.reset()
+      } else {
+        tutorial.adopt(me.tutorialStep)
+        if (String(me.username || '').trim().toLowerCase() === 'ethan1'
+            && me.tutorialStep
+            && me.tutorialStep !== 'done') {
+          tutorial.hidden = false
+          sessionStorage.removeItem('tutorialHidden')
+        }
       }
     } catch { /* token 无效时不做额外处理 */ }
   }

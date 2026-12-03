@@ -51,6 +51,7 @@
         {{ t('今日顾客') }}
       </button>
       <button
+        v-if="user.audience === 'PUBLIC'"
         class="tutorial-entry"
         type="button"
         :style="{ backgroundImage: `url(${titleBanner})` }"
