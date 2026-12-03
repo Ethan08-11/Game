@@ -4,12 +4,6 @@
       <div class="hall-page" :class="{ 'is-en': lang === 'en' }" :style="pageStyle">
         <header class="hall-header">
       <span class="mode-tag">{{ modeText }}</span>
-      <button
-        class="tutorial-entry"
-        type="button"
-        :style="{ backgroundImage: `url(${titleBanner})` }"
-        @click="tutorial.replay()"
-      >{{ tutorialLabel(lang) }}</button>
       <div class="top-nav">
         <button class="achievement-btn" @click="$router.push('/achievements')">
           <img :src="achievementBtnImg" alt="成就" />
@@ -47,6 +41,12 @@
         </div>
       </main>
 
+      <button
+        class="tutorial-entry"
+        type="button"
+        :style="{ backgroundImage: `url(${titleBanner})` }"
+        @click="tutorial.replay()"
+      >{{ tutorialLabel(lang) }}</button>
       <button
         v-if="user.audience === 'PUBLIC' && user.portraitCreator"
         class="daily-portrait-btn"

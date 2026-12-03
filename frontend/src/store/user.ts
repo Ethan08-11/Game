@@ -127,9 +127,7 @@ export const useUserStore = defineStore('user', () => {
   }
 
   async function loadPoints() {
-    try {
-      points.value = await api.getPoints()
-    } catch { points.value = 0 }
+    // 账号没有独立积分，金币来自 /auth/me。这里不再请求不存在的 /user/points。
   }
 
   // ---------- 成就 ----------
