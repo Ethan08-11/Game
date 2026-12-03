@@ -106,6 +106,10 @@ export async function releaseIdleRoom(): Promise<void> {
   await apiCall('/rooms/release-idle', { method: 'POST' })
 }
 
+export async function seatTutorialPartner(): Promise<RoomDetailResp> {
+  return apiCall('/rooms/tutorial-partner', { method: 'POST' })
+}
+
 export async function setRoomDepartment(roomId: string, deptType: string): Promise<RoomDetailResp> {
   return apiCall(`/rooms/${roomId}/department`, {
     method: 'POST',

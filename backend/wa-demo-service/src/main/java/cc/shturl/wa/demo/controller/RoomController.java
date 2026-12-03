@@ -26,6 +26,12 @@ public class RoomController {
     private final RoomService roomService;
     private final AuthTokenSupport authTokenSupport;
 
+    @PostMapping("/tutorial-partner")
+    public Result<RoomDetailResp> seatTutorialPartner(@RequestHeader("Authorization") String authorization) {
+        return Result.ok(roomService.seatTutorialPartner(
+                authTokenSupport.requireUserIdFromAccessToken(authorization)));
+    }
+
     @PostMapping("/invites")
     public Result<RoomInvites> inviteFriend(@RequestHeader("Authorization") String authorization,
                                             @Valid @RequestBody RoomInviteReq request) {

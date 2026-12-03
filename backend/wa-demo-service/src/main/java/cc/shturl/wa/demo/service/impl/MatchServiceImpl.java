@@ -55,6 +55,7 @@ import cc.shturl.wa.demo.service.CardCollectionService;
 import cc.shturl.wa.demo.service.ClientNetworkService;
 import cc.shturl.wa.demo.service.GameEdition;
 import cc.shturl.wa.demo.service.DailyPortraitService;
+import cc.shturl.wa.demo.service.TutorialPartners;
 import cc.shturl.wa.demo.service.GameEditionService;
 import cc.shturl.wa.demo.service.LeaderboardService;
 import cc.shturl.wa.demo.service.MakeupService;
@@ -171,6 +172,7 @@ public class MatchServiceImpl implements MatchService {
     private final MakeupService makeupService;
     private final GameEditionService gameEditionService;
     private final DailyPortraitService dailyPortraitService;
+    private final TutorialPartners tutorialPartners;
 
     @Override
     @Transactional
@@ -1627,6 +1629,9 @@ public class MatchServiceImpl implements MatchService {
     @Override
     @Transactional
     public void markPlayerDisconnected(Long userId) {
+        if (tutorialPartners.isPartner(userId)) {
+            return;
+        }
         List<MatchPlayers> activePlayers = matchPlayersMapper.selectList(Wrappers.<MatchPlayers>lambdaQuery()
                 .eq(MatchPlayers::getUserId, userId)
                 .eq(MatchPlayers::getPlayerStatus, "ACTIVE"));
@@ -3762,7 +3767,7 @@ public class MatchServiceImpl implements MatchService {
             player.setFinalConfidence(value(player.getCurrentHp()));
             player.setPlayerStatus(winnerType == 1 ? "ACTIVE" : "LEFT");
             matchPlayersMapper.updateById(player);
-            if (kind != MatchEndKind.VOID) {
+            if (kind != MatchEndKind.VOID && !tutorialPartners.isPartner(player.getUserId())) {
                 applyProfileSettlement(player.getUserId(), winnerType, grantRewards);
             }
         }
@@ -3778,6 +3783,9 @@ public class MatchServiceImpl implements MatchService {
         }
         if (grantRewards && (winnerType == 1 || winnerType == 2)) {
             for (MatchPlayers player : settledPlayers) {
+                if (tutorialPartners.isPartner(player.getUserId())) {
+                    continue;
+                }
                 if (isMakeup(player)) {
                     makeupService.settle(player.getUserId(), match.getId(), player.getMakeupOwedDay(),
                             player.getMakeupSlot(), false, winnerType == 1);
@@ -3789,6 +3797,9 @@ public class MatchServiceImpl implements MatchService {
                             .filter(p -> !p.getUserId().equals(player.getUserId()))
                             .map(MatchPlayers::getUserId)
                             .findFirst().orElse(null);
+                    if (tutorialPartners.isPartner(teammateId)) {
+                        teammateId = null;
+                    }
                     taskService.recordMatchResult(player.getUserId(), resultType, teammateId);
                 } catch (Exception e) {
                     logger.warn("Skip match task progress userId={} matchId={}: {}",
@@ -3797,6 +3808,9 @@ public class MatchServiceImpl implements MatchService {
             }
             if (winnerType == 1) {
                 for (MatchPlayers player : settledPlayers) {
+                    if (tutorialPartners.isPartner(player.getUserId())) {
+                        continue;
+                    }
                     try {
                         Cards unlocked = cardCollectionService.unlockRandomCollectible(player.getUserId());
                         if (unlocked == null) {
@@ -3818,6 +3832,9 @@ public class MatchServiceImpl implements MatchService {
             }
         } else if (consumeSlotOnly) {
             for (MatchPlayers player : listPlayers(match.getId())) {
+                if (tutorialPartners.isPartner(player.getUserId())) {
+                    continue;
+                }
                 if (isMakeup(player)) {
                     makeupService.settle(player.getUserId(), match.getId(), player.getMakeupOwedDay(),
                             player.getMakeupSlot(), true, false);
@@ -3832,6 +3849,9 @@ public class MatchServiceImpl implements MatchService {
             }
         }
         for (MatchPlayers player : settledPlayers) {
+            if (tutorialPartners.isPartner(player.getUserId())) {
+                continue;
+            }
             try {
                 taskService.rebuildWeeklyTeammates(player.getUserId());
             } catch (Exception e) {
@@ -3842,6 +3862,9 @@ public class MatchServiceImpl implements MatchService {
         if (kind != MatchEndKind.VOID) {
             boolean bothLowHp = grantRewards && winnerType == 1 && bothPlayersHitDangerHp(settledPlayers);
             for (MatchPlayers player : settledPlayers) {
+                if (tutorialPartners.isPartner(player.getUserId())) {
+                    continue;
+                }
                 try {
                     if (bothLowHp) {
                         achievementService.bump(player.getUserId(), "both_low_hp_win", 1);

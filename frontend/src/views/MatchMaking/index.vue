@@ -37,7 +37,7 @@
 
     <BackButton to="" :text="t('返回大厅')" @click="leaveCurrentRoom" />
 
-    <div class="left-panel" data-tutorial="room-invite" :style="{ '--friend-list-bg': `url(${matchBg})` }">
+    <div class="left-panel" :style="{ '--friend-list-bg': `url(${matchBg})` }">
       <h3 class="panel-title">好友列表</h3>
       <div class="friend-list">
         <div v-for="f in displayFriends" :key="f.id" class="friend-row">
@@ -55,7 +55,19 @@
           </div>
         </div>
       </div>
-      <div v-if="displayFriends.length === 0" class="empty-tip">暂无好友</div>
+      <div v-if="displayFriends.length === 0" class="empty-tip">
+        {{ tutorial.step === 'room-invite' ? (lang === 'en' ? 'No friend needed' : '教学不需要好友') : '暂无好友' }}
+      </div>
+      <button
+        v-if="tutorial.step === 'room-invite'"
+        type="button"
+        class="partner-btn"
+        data-tutorial="room-invite"
+        :disabled="partnerSaving || room.players.length >= 2"
+        @click="addTutorialPartner"
+      >
+        {{ lang === 'en' ? 'AI teammate' : '人机队友' }}
+      </button>
     </div>
 
     <div class="right-panel" :style="{ '--team-bg': `url(${matchFriendListBg})` }">
@@ -134,7 +146,7 @@ import { lang, t } from '@/i18n'
 import { useRoomStore } from '@/store/room'
 import { useUserStore } from '@/store/user'
 import { useTutorialStore } from '@/store/tutorial'
-import { extractRoomId, getRoomDetail, getCurrentRoom, leaveRoom as leaveRoomApi, abandonMatch, sendRoomInvite, setRoomDepartment, setRoomReady, setRoomMakeup, fetchMyTaskBoard, chooseRoomCustomer, confirmRoomCustomer } from '@/api'
+import { extractRoomId, getRoomDetail, getCurrentRoom, leaveRoom as leaveRoomApi, abandonMatch, sendRoomInvite, setRoomDepartment, setRoomReady, setRoomMakeup, fetchMyTaskBoard, chooseRoomCustomer, confirmRoomCustomer, seatTutorialPartner } from '@/api'
 import { makeupLine, type MakeupOffer } from '@/utils/makeupText'
 import type { Friend } from '@/api'
 import BackButton from '@/components/BackButton.vue'
@@ -224,6 +236,7 @@ const PUBLIC_CUSTOMER_KEY = 'publicSelectedCustomerId'
 const PUBLIC_PORTRAIT_KEY = 'publicSelectedPortraitId'
 const publicEdition = computed(() => user.audience === 'PUBLIC' || room.audience === 'PUBLIC')
 const customerSaving = ref(false)
+const partnerSaving = ref(false)
 const canReady = computed(() => {
   if (!room.canStart) return false
   if (!publicEdition.value) return true
@@ -489,11 +502,6 @@ watch(() => room.players.length, (count) => {
   if (count >= 2 && tutorial.is('room-invite')) tutorial.setStep('room-dept')
 }, { immediate: true })
 
-watch(displayFriends, (list) => {
-  if (!tutorial.is('room-invite')) return
-  tutorial.hint = list.length === 0 ? 'no-friend' : ''
-}, { immediate: true })
-
 watch(() => [tutorial.step, room.player1Dept, room.player2Dept, mySeatIndex.value] as const, () => {
   if (!tutorial.is('room-dept')) return
   const dept = mySeatIndex.value === 1 ? room.player2Dept : room.player1Dept
@@ -631,6 +639,25 @@ async function confirmDept() {
       return
     }
     ElMessage.error(msg || '部门选择失败')
+  }
+}
+
+async function addTutorialPartner() {
+  if (partnerSaving.value || room.players.length >= 2) return
+  partnerSaving.value = true
+  try {
+    const detail = await seatTutorialPartner()
+    const roomId = extractRoomId(detail) || String(detail.roomId ?? detail.id ?? '')
+    if (roomId) {
+      room.syncRoomDetail(detail, String(user.userId), user.username, friendNameMap())
+      patchPlayerNames()
+      await applyStoredCustomer()
+      await syncRoom(roomId)
+    }
+  } catch (error: any) {
+    ElMessage.error(error?.message || (lang.value === 'en' ? 'Could not add the AI teammate' : '人机队友加入失败'))
+  } finally {
+    partnerSaving.value = false
   }
 }
 
@@ -949,6 +976,21 @@ async function leaveCurrentRoom() {
   color: #8b7a65;
   padding: var(--space-5);
   text-align: center;
+}
+.partner-btn {
+  margin: 12px 16px 16px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #8a5a2b;
+  color: #fff8ea;
+  font-size: 16px;
+  letter-spacing: 1px;
+  cursor: pointer;
+}
+.partner-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 
 /* ========== 房间槽位 ========== */
