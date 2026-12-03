@@ -97,7 +97,7 @@ public class TutorialPartnerBrain {
                     .filter(card -> !skipped.contains(card.instanceId()))
                     .toList();
             Candidate choice = TutorialPartnerPolicy.best(
-                    choices, turn.actionPoints, turn.selfHp, turn.selfMax, turn.allyHp, turn.allyMax);
+                    choices, turn.actionPoints, turn.selfHp, turn.selfMax, turn.allyHp, turn.allyMax, turn.dept);
             if (choice == null) {
                 break;
             }

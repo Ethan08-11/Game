@@ -66,8 +66,8 @@ const TEXT: Record<string, { zh: string; en: string }> = {
     en: 'After both players end the turn, the Bully attacks. Shield blocks damage first, then clears.',
   },
   'hall-quest': {
-    zh: '点「任务」。今天前 3 局，打完第 1、2、3 局可领 30、40、50 金币，该局获胜再领 10。',
-    en: 'Tap Quests. The first 3 matches today pay 30, 40 and 50 gold. A win on that match adds 10.',
+    zh: '点「任务」。',
+    en: 'Tap Quests.',
   },
   'quest-claim': {
     zh: '点「领取」。今天前 3 局打完可领 30、40、50，获胜再领 10。',

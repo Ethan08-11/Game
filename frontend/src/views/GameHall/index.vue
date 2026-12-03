@@ -60,8 +60,9 @@
         <img :src="lang === 'en' ? tujianBtnEn : tujianBtnImg" alt="图鉴" class="tujian-img" />
         <span class="hit-target" @click="$router.push('/cards')"></span>
       </button>
-      <button class="float-btn" data-tutorial="hall-quest" :style="questBtnStyle">
+      <button class="float-btn" :style="questBtnStyle">
         <img :src="lang === 'en' ? questBtnEn : questBtnImg" alt="任务" class="quest-img" />
+        <span class="quest-spotlight" data-tutorial="hall-quest"></span>
         <span
           v-if="questBadgeText"
           class="quest-badge"
@@ -841,6 +842,15 @@ async function handleLogout() {
 }
 .quest-img {
   transform: scale(0.80) translateX(12px);
+}
+.quest-spotlight {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 68%;
+  height: 42%;
+  transform: translate(-46%, -50%);
+  pointer-events: none;
 }
 .quest-badge {
   position: absolute;
