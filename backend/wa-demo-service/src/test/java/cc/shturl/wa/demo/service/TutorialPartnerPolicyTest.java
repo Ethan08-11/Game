@@ -45,6 +45,35 @@ class TutorialPartnerPolicyTest {
     }
 
     @Test
+    void salesPrefersAttackOverShield() {
+        TutorialPartnerPolicy.Candidate attack = new TutorialPartnerPolicy.Candidate(1, 1, List.of("DAMAGE_BOSS"), List.of(4), false);
+        TutorialPartnerPolicy.Candidate shield = new TutorialPartnerPolicy.Candidate(2, 1, List.of("ADD_SHIELD"), List.of(6), false);
+        TutorialPartnerPolicy.Candidate chosen = TutorialPartnerPolicy.best(
+                List.of(shield, attack), 3, 40, 50, 60, 75, "sales");
+        assertThat(chosen).isEqualTo(attack);
+    }
+
+    @Test
+    void purchasePrefersShieldOverAttack() {
+        TutorialPartnerPolicy.Candidate attack = new TutorialPartnerPolicy.Candidate(1, 1, List.of("DAMAGE_BOSS"), List.of(8), false);
+        TutorialPartnerPolicy.Candidate shield = new TutorialPartnerPolicy.Candidate(2, 1, List.of("ADD_SHIELD"), List.of(2), false);
+        TutorialPartnerPolicy.Candidate chosen = TutorialPartnerPolicy.best(
+                List.of(attack, shield), 3, 40, 50, 60, 75, "purchase");
+        assertThat(chosen).isEqualTo(shield);
+    }
+
+    @Test
+    void spendsTheTurnOnTheHigherTotal() {
+        TutorialPartnerPolicy.Candidate big = new TutorialPartnerPolicy.Candidate(1, 3, List.of("DAMAGE_BOSS"), List.of(4), false);
+        TutorialPartnerPolicy.Candidate a = new TutorialPartnerPolicy.Candidate(2, 1, List.of("DAMAGE_BOSS"), List.of(4), false);
+        TutorialPartnerPolicy.Candidate b = new TutorialPartnerPolicy.Candidate(3, 1, List.of("DAMAGE_BOSS"), List.of(4), false);
+        TutorialPartnerPolicy.Candidate c = new TutorialPartnerPolicy.Candidate(4, 1, List.of("DAMAGE_BOSS"), List.of(4), false);
+        TutorialPartnerPolicy.Candidate chosen = TutorialPartnerPolicy.best(
+                List.of(big, a, b, c), 3, 40, 50, 60, 75, "sales");
+        assertThat(chosen.cost()).isEqualTo(1);
+    }
+
+    @Test
     void neverPlaysACardThatHurtsTheTeam() {
         TutorialPartnerPolicy.Candidate hurt = card(1, 1, "DAMAGE_PLAYER");
         TutorialPartnerPolicy.Candidate bossHeal = card(2, 1, "HEAL_BOSS");
