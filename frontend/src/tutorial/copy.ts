@@ -58,8 +58,8 @@ const TEXT: Record<string, { zh: string; en: string }> = {
     en: 'The host taps a department to choose who plays first. When it is your turn, tap a card.',
   },
   'battle-end': {
-    zh: '出完想出的牌后，点「结束回合」。没出的牌会弃掉。',
-    en: 'After you play the cards you want, tap End turn. Cards left in hand are discarded.',
+    zh: '调用机会不够再出牌了，点「结束回合」。没出的牌会弃掉。',
+    en: 'No call left for another card. Tap End turn. Cards left in hand are discarded.',
   },
   'battle-bully': {
     zh: '双方都结束后，霸凌者会打人。护盾先挡伤，结算后清空。',

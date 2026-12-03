@@ -1563,6 +1563,12 @@ async function refreshBattleState() {
   } else if (localCurrentHp.value > 0) {
     reviveDialogDismissed.value = false
   }
+  resumeTutorialPlay()
+}
+
+function resumeTutorialPlay() {
+  if (!tutorial.is('battle-end') || !canActWithActivePlayer.value) return
+  if (activeHand.value.some(tutorialCardPlayable)) tutorial.setStep('battle-play')
 }
 
 function requiresSelfShield(card: BattleCard) {
@@ -1580,9 +1586,22 @@ function canAffordCard(card: BattleCard) {
   return !(requiresSelfShield(card) && currentSelfShield.value < 1)
 }
 
+function tutorialCardPlayable(card: BattleCard) {
+  if (!canAffordCard(card)) return false
+  if ((card.cost ?? 0) > currentFunds.value) return false
+  const cardDept = card.dept || ''
+  if (cardDept !== '销售部' && cardDept !== '采购部') return true
+  return cardDept === (currentUserPlayer.value?.dept || '')
+}
+
 function noteTutorialCard(matchEnded: boolean) {
   if (!tutorial.is('battle-play')) return
-  tutorial.setStep(matchEnded ? 'hall-quest' : 'battle-end')
+  if (matchEnded) {
+    tutorial.setStep('hall-quest')
+    return
+  }
+  if (activeHand.value.some(tutorialCardPlayable)) return
+  tutorial.setStep('battle-end')
 }
 
 function noteTutorialTurn(matchEnded: boolean) {
@@ -1613,12 +1632,12 @@ async function playCard(card: BattleCard) {
       }
       console.log(`[调试] 调用 POST /api/matches/${activeMatchId.value}/actions/play-card，参数:`, JSON.stringify(payload, null, 2))
       const res = await playMatchCard(activeMatchId.value, payload)
-      noteTutorialCard(Boolean(res.matchEnded))
       console.log(`[调试] play-card 响应:`, JSON.stringify(res, null, 2))
       console.log(`[调试] boss HP 变化 → beforeValue: ${res.beforeValue}, afterValue: ${res.afterValue}, effects:`, JSON.stringify(res.effects ?? []))
       logMatchEvent('card.played', { ...res, deptType: res.deptType ?? card.dept })
       queueHeroAttackFx(enrichHeroFxPayload(res, card))
       if (res.matchEnded) {
+        noteTutorialCard(true)
         await heroFxChain
         await loadSettlement()
         return
@@ -1626,6 +1645,7 @@ async function playCard(card: BattleCard) {
       const hpBefore = game.bullyHP
       await Promise.race([heroFxChain, waitFx(1800)])
       await refreshBattleState()
+      noteTutorialCard(false)
       console.log(`[调试] refreshBattleState 后 boss HP: ${hpBefore} → ${game.bullyHP} (变化: ${game.bullyHP - hpBefore})`)
       await loadReviveStatus().catch(() => {})
       reviveVideoError.value = ''
@@ -2797,7 +2817,6 @@ async function confirmTarget(targetUserId: string) {
       clientActionId: `${room.currentUserId}-${activeMatchId.value}-${Date.now()}`,
       expectedVersion: activeVersion.value,
     })
-    noteTutorialCard(Boolean(res.matchEnded))
     const playedDept = pendingTargetCard.value.dept
     const playedCard = pendingTargetCard.value
     showTargetDialog.value = false
@@ -2806,12 +2825,14 @@ async function confirmTarget(targetUserId: string) {
     logMatchEvent('card.played', { ...res, deptType: res.deptType ?? playedDept })
     queueHeroAttackFx(enrichHeroFxPayload(res, playedCard))
     if (res.matchEnded) {
+      noteTutorialCard(true)
       await heroFxChain
       await loadSettlement()
       return
     }
     await Promise.race([heroFxChain, waitFx(1800)])
     await refreshBattleState()
+    noteTutorialCard(false)
   } catch (error: any) {
     const msg = error?.message || '出牌失败'
     if (msg.includes('已更新') || msg.includes('刷新')) {
