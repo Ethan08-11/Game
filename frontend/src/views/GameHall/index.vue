@@ -50,6 +50,12 @@
       >
         {{ t('今日顾客') }}
       </button>
+      <button
+        class="tutorial-entry"
+        type="button"
+        :style="{ backgroundImage: `url(${titleBanner})` }"
+        @click="tutorial.replay()"
+      >{{ tutorialLabel(lang) }}</button>
       <button class="float-btn" :style="cardsBtnStyle">
         <img :src="lang === 'en' ? tujianBtnEn : tujianBtnImg" alt="图鉴" class="tujian-img" />
         <span class="hit-target" @click="$router.push('/cards')"></span>
@@ -134,6 +140,7 @@ import PlayerAvatar from '@/components/PlayerAvatar.vue'
 import LangSwitch from '@/components/LangSwitch.vue'
 import { lang, t } from '@/i18n'
 import { useTutorialStore } from '@/store/tutorial'
+import { tutorialLabel } from '@/tutorial/copy'
 import startBtnImg from '@/assets/start-btn-v2.webp'
 import titleBanner from '@/assets/title-banner.webp'
 import questBtnImg from '@/assets/quest-btn-v3.webp'
@@ -712,6 +719,26 @@ async function handleLogout() {
   cursor: pointer;
 }
 .hall-page.is-en .daily-portrait-btn {
+  font-size: 14px;
+}
+.tutorial-entry {
+  position: absolute;
+  left: 470px;
+  top: 178px;
+  z-index: 4;
+  width: 168px;
+  height: 52px;
+  border: none;
+  background-color: transparent;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  color: #4a3520;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hall-page.is-en .tutorial-entry {
   font-size: 14px;
 }
 .hall-page.is-en .header-right :deep(.el-button) {

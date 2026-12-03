@@ -250,11 +250,11 @@ export async function addFriend(friend: Friend): Promise<Friend> {
 
 // ---------- 积分 ----------
 export async function getPoints(): Promise<number> {
-  return apiCall('/user/points')
+  return 0
 }
 
 export async function addPoints(amount: number): Promise<number> {
-  return apiCall('/user/points', { method: 'POST', body: { amount } })
+  return amount
 }
 
 // ---------- 成就 ----------
