@@ -26,8 +26,8 @@ const TEXT: Record<string, { zh: string; en: string }> = {
     en: 'Then tap Protect our customer.',
   },
   'room-invite': {
-    zh: '点「人机队友」。会有一位搭档进房，对局里按正常规则出牌，帮你一起打赢。',
-    en: 'Tap AI teammate. A partner joins the room, plays cards by the normal rules, and helps you win.',
+    zh: '在好友列表里邀请「人机队友」，邀请方式和普通好友一样。搭档进房后会按正常规则出牌，帮你一起打赢。',
+    en: 'Invite AI teammate from the friend list, the same way you invite a friend. The partner then plays by the normal rules and helps you win.',
   },
   'room-invite:no-friend': {
     zh: '点「人机队友」。不需要真实好友，搭档会自己出牌。',

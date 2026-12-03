@@ -40,14 +40,19 @@
     <div class="left-panel" :style="{ '--friend-list-bg': `url(${matchBg})` }">
       <h3 class="panel-title">好友列表</h3>
       <div class="friend-list">
-        <div v-for="f in displayFriends" :key="f.id" class="friend-row">
+        <div
+          v-for="f in displayFriends"
+          :key="f.id"
+          class="friend-row"
+          :data-tutorial="f.id === TUTORIAL_PARTNER_ID ? 'room-invite' : undefined"
+        >
           <PlayerAvatar class="friend-avatar" :src="f.avatarUrl" :alt="f.displayName || f.username" />
           <span class="fname">{{ f.displayName || f.username }}</span>
           <div class="friend-actions">
             <img :src="getStatusIcon(f)" class="status-icon" />
             <button
               class="invite-btn"
-              :disabled="room.players.length >= 2 || f.invited || !f.invitable"
+              :disabled="room.players.length >= 2 || f.invited || !f.invitable || (f.id === TUTORIAL_PARTNER_ID && partnerSaving)"
               @click="inviteFriend(f)"
             >
               <img :src="f.invitable && !f.invited ? inviteBrightIcon : inviteDimIcon" class="invite-icon" />
@@ -55,19 +60,7 @@
           </div>
         </div>
       </div>
-      <div v-if="displayFriends.length === 0" class="empty-tip">
-        {{ tutorial.step === 'room-invite' ? (lang === 'en' ? 'No friend needed' : '教学不需要好友') : '暂无好友' }}
-      </div>
-      <button
-        v-if="tutorial.step === 'room-invite'"
-        type="button"
-        class="partner-btn"
-        data-tutorial="room-invite"
-        :disabled="partnerSaving || room.players.length >= 2"
-        @click="addTutorialPartner"
-      >
-        {{ lang === 'en' ? 'AI teammate' : '人机队友' }}
-      </button>
+      <div v-if="displayFriends.length === 0" class="empty-tip">暂无好友</div>
     </div>
 
     <div class="right-panel" :style="{ '--team-bg': `url(${matchFriendListBg})` }">
@@ -213,12 +206,28 @@ const enteringBattle = ref(false)
 const unsubscribeFns: Array<() => void> = []
 let roomPollTimer: ReturnType<typeof setInterval> | null = null
 
-const displayFriends = computed<DisplayFriend[]>(() =>
-  user.friends.map(f => ({
-    ...f,
-    invited: !!invitedIds.value[String(f.id)],
-  })),
-)
+const TUTORIAL_PARTNER_ID = 'tutorial-partner'
+const displayFriends = computed<DisplayFriend[]>(() => {
+  const friends = user.friends
+    .filter(f => f.id !== TUTORIAL_PARTNER_ID)
+    .map(f => ({
+      ...f,
+      invited: !!invitedIds.value[String(f.id)],
+    }))
+  if (tutorial.step !== 'room-invite' || room.players.length >= 2) return friends
+  const partner: DisplayFriend = {
+    id: TUTORIAL_PARTNER_ID,
+    username: 'tutorial-partner',
+    displayName: lang.value === 'en' ? 'AI teammate' : '人机队友',
+    remarkName: '',
+    avatarUrl: null,
+    online: true,
+    presenceStatus: 'IDLE',
+    invitable: true,
+    invited: false,
+  }
+  return [partner, ...friends]
+})
 const displayPlayers = computed(() => {
   if (room.players.length > 0) return room.players
   const id = String(user.userId || '')
@@ -646,7 +655,7 @@ async function confirmDept() {
 }
 
 async function addTutorialPartner() {
-  if (partnerSaving.value || room.players.length >= 2) return
+  if (partnerSaving.value || room.players.length >= 2) return false
   partnerSaving.value = true
   try {
     const detail = await seatTutorialPartner()
@@ -657,14 +666,21 @@ async function addTutorialPartner() {
       await applyStoredCustomer()
       await syncRoom(roomId)
     }
+    return true
   } catch (error: any) {
     ElMessage.error(error?.message || (lang.value === 'en' ? 'Could not add the AI teammate' : '人机队友加入失败'))
+    return false
   } finally {
     partnerSaving.value = false
   }
 }
 
 async function inviteFriend(f: DisplayFriend) {
+  if (f.id === TUTORIAL_PARTNER_ID) {
+    const joined = await addTutorialPartner()
+    if (joined) invitedIds.value = { ...invitedIds.value, [TUTORIAL_PARTNER_ID]: true }
+    return
+  }
   if (!f.online) {
     ElMessage.warning('只能邀请在线好友')
     return
@@ -979,21 +995,6 @@ async function leaveCurrentRoom() {
   color: #8b7a65;
   padding: var(--space-5);
   text-align: center;
-}
-.partner-btn {
-  margin: 12px 16px 16px;
-  padding: 10px 16px;
-  border: none;
-  border-radius: 8px;
-  background: #8a5a2b;
-  color: #fff8ea;
-  font-size: 16px;
-  letter-spacing: 1px;
-  cursor: pointer;
-}
-.partner-btn:disabled {
-  opacity: 0.55;
-  cursor: default;
 }
 
 /* ========== 房间槽位 ========== */
