@@ -39,6 +39,7 @@ import cc.shturl.wa.demo.service.RoomService;
 import cc.shturl.wa.demo.service.UserPresenceService;
 import cc.shturl.wa.demo.service.ClientNetworkService;
 import cc.shturl.wa.demo.service.TutorialPartners;
+import cc.shturl.wa.demo.support.TutorialTesters;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -348,7 +349,8 @@ public class RoomServiceImpl implements RoomService {
     @Transactional
     public RoomDetailResp seatTutorialPartner(Long currentUserId) {
         User host = requireUser(currentUserId);
-        if (host.getTutorialStep() == null || "done".equals(host.getTutorialStep())) {
+        boolean tutorialOpen = host.getTutorialStep() != null && !"done".equals(host.getTutorialStep());
+        if (!tutorialOpen && !TutorialTesters.isTester(host.getUsername())) {
             throw new BusinessException("教学已经结束");
         }
         cleanupStaleMemberships(currentUserId);
