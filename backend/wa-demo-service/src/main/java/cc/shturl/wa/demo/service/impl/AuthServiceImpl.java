@@ -61,6 +61,7 @@ public class AuthServiceImpl implements AuthService {
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setStatus(1);
         user.setAudience(GameEdition.PUBLIC);
+        user.setPortraitCreator(0);
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException exception) {
@@ -159,7 +160,8 @@ public class AuthServiceImpl implements AuthService {
                 profile == null ? 0 : profile.getLoseCount(),
                 profile == null ? 0 : profile.getDrawCount(),
                 profile == null || profile.getMoney() == null ? 0L : profile.getMoney(),
-                gameEditionService.audienceOf(user.getId()));
+                gameEditionService.audienceOf(user.getId()),
+                Integer.valueOf(1).equals(user.getPortraitCreator()));
     }
 
     @Override

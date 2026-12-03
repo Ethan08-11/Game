@@ -42,7 +42,7 @@
       </main>
 
       <button
-        v-if="user.audience === 'PUBLIC'"
+        v-if="user.audience === 'PUBLIC' && user.portraitCreator"
         class="daily-portrait-btn"
         type="button"
         :style="{ backgroundImage: `url(${titleBanner})` }"

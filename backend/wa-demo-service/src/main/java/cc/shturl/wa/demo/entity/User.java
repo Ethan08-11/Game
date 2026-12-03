@@ -17,6 +17,8 @@ public class User extends BaseEntity {
     private String avatarUrl;
     private Integer status;
     private String audience;
+    /** 1 可生成今日顾客。只发给这次改动前已经存在的对外版账号。 */
+    private Integer portraitCreator;
     private LocalDateTime lastLoginAt;
 }
 

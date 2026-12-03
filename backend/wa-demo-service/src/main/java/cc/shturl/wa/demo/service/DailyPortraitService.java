@@ -6,10 +6,12 @@ import cc.shturl.wa.demo.entity.CustomerTypes;
 import cc.shturl.wa.demo.entity.GameRooms;
 import cc.shturl.wa.demo.entity.Matches;
 import cc.shturl.wa.demo.entity.PublicDailyPortraits;
+import cc.shturl.wa.demo.entity.User;
 import cc.shturl.wa.demo.mapper.CustomerTypesMapper;
 import cc.shturl.wa.demo.mapper.GameRoomsMapper;
 import cc.shturl.wa.demo.mapper.MatchesMapper;
 import cc.shturl.wa.demo.mapper.PublicDailyPortraitsMapper;
+import cc.shturl.wa.demo.mapper.UserMapper;
 import cc.shturl.wa.demo.service.support.DailyPortraitDates;
 import cc.shturl.wa.demo.service.support.DailyPortraitPainter;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
@@ -38,6 +40,7 @@ public class DailyPortraitService {
     private final GameRoomsMapper gameRoomsMapper;
     private final MatchesMapper matchesMapper;
     private final GameEditionService gameEditionService;
+    private final UserMapper userMapper;
     private final Clock clock;
     private final Path directory;
 
@@ -47,8 +50,9 @@ public class DailyPortraitService {
                                 GameRoomsMapper gameRoomsMapper,
                                 MatchesMapper matchesMapper,
                                 GameEditionService gameEditionService,
+                                UserMapper userMapper,
                                 @Value("${app.daily-portrait.dir:uploads/daily-portraits}") String directory) {
-        this(portraitMapper, customerTypesMapper, gameRoomsMapper, matchesMapper, gameEditionService,
+        this(portraitMapper, customerTypesMapper, gameRoomsMapper, matchesMapper, gameEditionService, userMapper,
                 DailyPortraitDates.shanghaiClock(), Path.of(directory));
     }
 
@@ -57,6 +61,7 @@ public class DailyPortraitService {
                          GameRoomsMapper gameRoomsMapper,
                          MatchesMapper matchesMapper,
                          GameEditionService gameEditionService,
+                         UserMapper userMapper,
                          Clock clock,
                          Path directory) {
         this.portraitMapper = portraitMapper;
@@ -64,6 +69,7 @@ public class DailyPortraitService {
         this.gameRoomsMapper = gameRoomsMapper;
         this.matchesMapper = matchesMapper;
         this.gameEditionService = gameEditionService;
+        this.userMapper = userMapper;
         this.clock = clock;
         this.directory = directory.toAbsolutePath().normalize();
     }
@@ -80,7 +86,7 @@ public class DailyPortraitService {
 
     @Transactional
     public DailyPortraitResp create(Long userId, Long customerTypeId, MultipartFile file) {
-        requirePublic(userId);
+        requirePortraitCreator(userId);
         CustomerTypes customer = gameEditionService.requirePublicCustomer(customerTypeId);
         byte[] source = readUpload(file);
         byte[] painted = DailyPortraitPainter.paint(source);
@@ -102,7 +108,7 @@ public class DailyPortraitService {
 
     @Transactional
     public void delete(Long userId, Long portraitId) {
-        requirePublic(userId);
+        requirePortraitCreator(userId);
         PublicDailyPortraits row = portraitMapper.selectById(portraitId);
         if (row == null || !today().equals(row.getBizDate())) {
             throw new BusinessException("这个今日形象不存在");
@@ -223,6 +229,14 @@ public class DailyPortraitService {
     private void requirePublic(Long userId) {
         if (!gameEditionService.isPublic(userId)) {
             throw new BusinessException("内部版不用准备顾客形象");
+        }
+    }
+
+    private void requirePortraitCreator(Long userId) {
+        requirePublic(userId);
+        User user = userMapper.selectById(userId);
+        if (user == null || !Integer.valueOf(1).equals(user.getPortraitCreator())) {
+            throw new BusinessException("这个账号不能生成今日顾客");
         }
     }
 
