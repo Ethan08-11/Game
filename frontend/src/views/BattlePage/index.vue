@@ -864,7 +864,7 @@ let reviveVideoLoading = false
 
 async function loadReviveAdVideo() {
   const loaders = user.audience === 'PUBLIC'
-    ? [reviveAdLoaders[0]]
+    ? [() => import('@/assets/公司环境以及周边 - 快闪介绍.mp4')]
     : reviveAdLoaders
   const loader = loaders[Math.floor(Math.random() * loaders.length)]
   const mod = await loader()
