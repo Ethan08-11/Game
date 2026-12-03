@@ -40,12 +40,11 @@
     <div class="left-panel" :style="{ '--friend-list-bg': `url(${matchBg})` }">
       <h3 class="panel-title">好友列表</h3>
       <div class="friend-list">
-        <div
-          v-for="f in displayFriends"
-          :key="f.id"
-          class="friend-row"
-          :data-tutorial="f.id === TUTORIAL_PARTNER_ID ? 'room-invite' : undefined"
-        >
+        <div v-for="f in displayFriends" :key="f.id" class="friend-row">
+          <div
+            class="friend-focus"
+            :data-tutorial="f.id === TUTORIAL_PARTNER_ID ? 'room-invite' : undefined"
+          >
           <PlayerAvatar class="friend-avatar" :src="f.avatarUrl" :alt="f.displayName || f.username" />
           <span class="fname">{{ f.displayName || f.username }}</span>
           <div class="friend-actions">
@@ -57,6 +56,7 @@
             >
               <img :src="f.invitable && !f.invited ? inviteBrightIcon : inviteDimIcon" class="invite-icon" />
             </button>
+          </div>
           </div>
         </div>
       </div>
@@ -925,6 +925,14 @@ async function leaveCurrentRoom() {
 }
 .friend-row:first-child {
   margin-top: -130px;
+}
+.friend-focus {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 72px;
+  position: relative;
+  z-index: 1;
 }
 
 .friend-avatar {

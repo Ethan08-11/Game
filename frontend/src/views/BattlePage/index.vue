@@ -1268,6 +1268,7 @@ function resolvePlayerName(userId: string | number | undefined | null): string {
 
   const roomPlayer = room.players.find((item) => String(item.id) === id)
   if (roomPlayer?.username && !/^玩家\d+$/.test(roomPlayer.username)) {
+    if (/tutorial-partner/i.test(roomPlayer.username)) return lang.value === 'en' ? 'AI teammate' : '人机队友'
     return formatPlayerName(roomPlayer.username)
   }
 
@@ -3545,9 +3546,17 @@ watch(() => game.isGameOver, (over) => {
   }
 })
 
+function promoteBattleTutorial() {
+  if (!tutorial.showing()) return
+  const beforeBattle = ['hall-gold', 'hall-start', 'pick-portrait', 'pick-confirm', 'room-invite', 'room-dept', 'room-ready']
+  if (beforeBattle.includes(tutorial.step)) tutorial.setStep('battle-goal')
+}
+
 onMounted(async () => {
   game.resetGameOver()
   battleReady.value = false
+  if (tutorial.step === 'done') await user.loadMe().catch(() => {})
+  promoteBattleTutorial()
   console.log('[BattlePage onMounted] route.matchId =', route.params.matchId)
   console.log('[BattlePage onMounted] room.matchId =', room.matchId)
   console.log('[BattlePage onMounted] localStorage =', sessionStorage.getItem('activeMatchId'))

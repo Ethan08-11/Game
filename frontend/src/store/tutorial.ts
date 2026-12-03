@@ -30,7 +30,9 @@ export const useTutorialStore = defineStore('tutorial', () => {
   const hint = ref('')
 
   function adopt(value?: string) {
-    step.value = value && STEP_SET.has(value) ? value as TutorialStep : 'done'
+    const incoming = value && STEP_SET.has(value) ? value as TutorialStep : 'done'
+    if (step.value !== 'done') return
+    step.value = incoming
   }
 
   function is(value: TutorialStep) {
