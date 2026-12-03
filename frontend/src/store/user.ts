@@ -294,7 +294,14 @@ export const useUserStore = defineStore('user', () => {
       points.value = me.points ?? 0
       setAudience(me.audience)
       setPortraitCreator(me.portraitCreator)
-      useTutorialStore().adopt(me.tutorialStep)
+      const tutorial = useTutorialStore()
+      tutorial.adopt(me.tutorialStep)
+      if (String(me.username || '').trim().toLowerCase() === 'ethan1'
+          && me.tutorialStep
+          && me.tutorialStep !== 'done') {
+        tutorial.hidden = false
+        sessionStorage.removeItem('tutorialHidden')
+      }
     } catch { /* token 无效时不做额外处理 */ }
   }
 
