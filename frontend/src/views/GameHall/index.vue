@@ -4,6 +4,12 @@
       <div class="hall-page" :class="{ 'is-en': lang === 'en' }" :style="pageStyle">
         <header class="hall-header">
       <span class="mode-tag">{{ modeText }}</span>
+      <button
+        class="tutorial-entry"
+        type="button"
+        :style="{ backgroundImage: `url(${titleBanner})` }"
+        @click="tutorial.replay()"
+      >{{ tutorialLabel(lang) }}</button>
       <div class="top-nav">
         <button class="achievement-btn" @click="$router.push('/achievements')">
           <img :src="achievementBtnImg" alt="成就" />
@@ -11,7 +17,7 @@
         <button class="leaderboard-btn" @click="$router.push('/leaderboard')">
           <img :src="leaderboardBtnImg" alt="排行榜" />
         </button>
-        <span class="money-wrap" :style="{ '--money-bg': `url(${moneyBg})` }">
+        <span class="money-wrap" data-tutorial="hall-gold" :style="{ '--money-bg': `url(${moneyBg})` }">
           <span class="money-text">{{ t('金币') }}: {{ user.money }}</span>
         </span>
       </div>
@@ -54,20 +60,20 @@
         <img :src="lang === 'en' ? tujianBtnEn : tujianBtnImg" alt="图鉴" class="tujian-img" />
         <span class="hit-target" @click="$router.push('/cards')"></span>
       </button>
-      <button class="float-btn" :style="questBtnStyle">
+      <button class="float-btn" data-tutorial="hall-quest" :style="questBtnStyle">
         <img :src="lang === 'en' ? questBtnEn : questBtnImg" alt="任务" class="quest-img" />
         <span
           v-if="questBadgeText"
           class="quest-badge"
           :title="questBadgeTitle"
         >{{ questBadgeText }}</span>
-        <span class="hit-target" @click="$router.push('/quests')"></span>
+        <span class="hit-target" @click="openQuests"></span>
       </button>
       <button class="float-btn" :style="customerBtnStyle">
         <img :src="lang === 'en' ? customerBtnEn : customerBtnImg" alt="顾客图鉴" />
         <span class="hit-target" @click="$router.push('/customer-intro')"></span>
       </button>
-      <button class="start-btn" :style="startBtnStyle">
+      <button class="start-btn" data-tutorial="hall-start" :style="startBtnStyle">
         <span class="start-btn-label">{{ t('开始') }}<br>{{ t('游戏') }}</span>
         <span class="hit-target" style="height:140px" @click="startGame"></span>
       </button>
@@ -131,6 +137,8 @@ import AvatarPickerDialog from '@/components/AvatarPickerDialog.vue'
 import PlayerAvatar from '@/components/PlayerAvatar.vue'
 import LangSwitch from '@/components/LangSwitch.vue'
 import { lang, t } from '@/i18n'
+import { tutorialLabel } from '@/tutorial/copy'
+import { useTutorialStore } from '@/store/tutorial'
 import startBtnImg from '@/assets/start-btn-v2.webp'
 import titleBanner from '@/assets/title-banner.webp'
 import questBtnImg from '@/assets/quest-btn-v3.webp'
@@ -150,6 +158,7 @@ import achievementBtnImg from '@/assets/achievement-btn-icon.webp'
 const router = useRouter()
 const user = useUserStore()
 const room = useRoomStore()
+const tutorial = useTutorialStore()
 
 const DESIGN_W = 1280
 const DESIGN_H = 800
@@ -333,7 +342,13 @@ async function startGame() {
   room.resetMatchMaking()
   clearMatchCache()
   await user.loadFriends().catch(() => {})
+  if (tutorial.is('hall-start')) tutorial.setStep('pick-portrait')
   router.push('/customer-current')
+}
+
+function openQuests() {
+  if (tutorial.is('hall-quest')) tutorial.setStep('quest-claim')
+  router.push('/quests')
 }
 
 async function clearLocalCache() {
@@ -702,6 +717,26 @@ async function handleLogout() {
   cursor: pointer;
 }
 .hall-page.is-en .daily-portrait-btn {
+  font-size: 14px;
+}
+.tutorial-entry {
+  position: absolute;
+  left: 470px;
+  top: 178px;
+  z-index: 4;
+  width: 168px;
+  height: 52px;
+  border: none;
+  background-color: transparent;
+  background-position: center;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  color: #4a3520;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.hall-page.is-en .tutorial-entry {
   font-size: 14px;
 }
 .hall-page.is-en .header-right :deep(.el-button) {

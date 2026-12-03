@@ -37,6 +37,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -62,6 +63,7 @@ public class AuthServiceImpl implements AuthService {
         user.setStatus(1);
         user.setAudience(GameEdition.PUBLIC);
         user.setPortraitCreator(0);
+        user.setTutorialStep("hall-gold");
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException exception) {
@@ -161,7 +163,8 @@ public class AuthServiceImpl implements AuthService {
                 profile == null ? 0 : profile.getDrawCount(),
                 profile == null || profile.getMoney() == null ? 0L : profile.getMoney(),
                 gameEditionService.audienceOf(user.getId()),
-                Integer.valueOf(1).equals(user.getPortraitCreator()));
+                Integer.valueOf(1).equals(user.getPortraitCreator()),
+                tutorialStepOf(user));
     }
 
     @Override
@@ -310,5 +313,30 @@ public class AuthServiceImpl implements AuthService {
             return "";
         }
         return PublicAccountNames.titleCase(trimmed);
+    }
+
+    private static final Set<String> TUTORIAL_STEPS = Set.of(
+            "hall-gold", "hall-start", "pick-portrait", "pick-confirm",
+            "room-invite", "room-dept", "room-ready",
+            "battle-goal", "battle-play", "battle-end", "battle-bully",
+            "hall-quest", "quest-claim", "done");
+
+    @Override
+    public void saveTutorialStep(Long userId, String step) {
+        if (step == null || !TUTORIAL_STEPS.contains(step)) {
+            throw new BusinessException("教学进度不正确");
+        }
+        User user = userMapper.selectById(userId);
+        if (user == null) {
+            throw new BusinessException("用户不存在");
+        }
+        userMapper.update(null, Wrappers.<User>lambdaUpdate()
+                .eq(User::getId, userId)
+                .set(User::getTutorialStep, step));
+    }
+
+    private static String tutorialStepOf(User user) {
+        String step = user.getTutorialStep();
+        return step == null || step.isBlank() ? "done" : step;
     }
 }

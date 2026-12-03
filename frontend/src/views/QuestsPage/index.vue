@@ -8,7 +8,7 @@
       <div v-else-if="taskGroups.length === 0" class="state-msg">{{ t('暂无任务') }}</div>
 
       <div v-else class="task-list-area">
-        <div class="quest-summary">
+        <div class="quest-summary" :data-tutorial="firstClaimId == null ? 'quest-claim' : undefined">
           <span v-if="restDay">{{ lang === 'en' ? `Work days full ${workDaysUsed}/${workDaysQuota}. Rest days pay no gold` : `本月工作日已满 ${workDaysUsed}/${workDaysQuota}，休息日不发金币` }}</span>
           <span v-else>{{ lang === 'en' ? `${remainingMoney} gold left today · work days ${workDaysUsed}/${workDaysQuota}` : `今日还可领 ${remainingMoney} 金币 · 本月工作日 ${workDaysUsed}/${workDaysQuota}` }}</span>
           <span>{{ lang === 'en' ? `Weekly ${weeklyClaims}/${weeklyClaimLimit}` : `周任务 ${weeklyClaims}/${weeklyClaimLimit}` }}</span>
@@ -53,6 +53,7 @@
               <button
                 v-if="canClaim(entry.task)"
                 class="quest-action claim"
+                :data-tutorial="entry.task.id === firstClaimId ? 'quest-claim' : undefined"
                 :disabled="claimingId === entry.task.id"
                 @click="onClaim(entry.task)"
               >{{ claimingId === entry.task.id ? t('领取中') : t('领取') }}</button>
@@ -121,7 +122,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { fetchMyTaskBoard, claimTask, claimMakeup, type MakeupOffer, type WeeklyPlayerHint } from '@/api'
@@ -129,6 +130,7 @@ import { formatOwedDay, makeupLine } from '@/utils/makeupText'
 import { formatPlayerName } from '@/utils/playerName'
 import type { UserTask } from '@/api'
 import { useUserStore } from '@/store/user'
+import { useTutorialStore } from '@/store/tutorial'
 import BackButton from '@/components/BackButton.vue'
 import QuestTaskIcon from '@/components/QuestTaskIcon.vue'
 import { lang, t } from '@/i18n'
@@ -148,6 +150,7 @@ interface TaskGroup {
 
 const router = useRouter()
 const user = useUserStore()
+const tutorial = useTutorialStore()
 const tasks = ref<UserTask[]>([])
 const remainingMoney = ref(0)
 const workDaysUsed = ref(0)
@@ -285,6 +288,13 @@ function canClaim(task: UserTask): boolean {
   return task.status === 2 && !restDayBlocked(task) && !weeklyBlocked(task)
 }
 
+const firstClaimId = computed(() => flatTaskList.value.find(entry => canClaim(entry.task))?.task.id ?? null)
+
+watch(firstClaimId, (id) => {
+  if (!tutorial.is('quest-claim')) return
+  tutorial.hint = id == null ? 'no-claim' : ''
+}, { immediate: true })
+
 function weeklyBlocked(task: UserTask): boolean {
   return task.taskType === 'weekly' && task.status === 2 && weeklyClaims.value >= weeklyClaimLimit.value
 }
@@ -337,6 +347,7 @@ async function onClaim(task: UserTask) {
         ? await claimMakeup('finish')
         : await claimTask(task.id)
     ElMessage.success(result.message || '领取成功')
+    if (tutorial.is('quest-claim')) tutorial.setStep('done')
     await loadBoard()
     user.loadMe().catch(() => {})
     user.loadPoints().catch(() => {})

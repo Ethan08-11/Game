@@ -8,7 +8,7 @@
 export { BASE_URL } from './client'
 
 // auth
-export { login, register, refreshAuth, logout, getMe, changePassword } from './auth'
+export { login, register, refreshAuth, logout, getMe, saveTutorialStep, changePassword } from './auth'
 export type { LoginParams, RegisterParams, AuthResult, UserInfo, MeInfo, ChangePasswordParams } from './auth'
 
 // user

@@ -13,6 +13,7 @@ public interface AuthService {
     AuthResp refresh(String refreshToken);
     void logout(String accessToken, String refreshToken);
     UserMeResp me(String accessToken);
+    void saveTutorialStep(Long userId, String step);
     void changePassword(Long userId, ChangePasswordReq request);
     void changePasswordByCredentials(PublicChangePasswordReq request);
 }

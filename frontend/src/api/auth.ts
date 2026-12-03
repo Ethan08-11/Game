@@ -39,6 +39,7 @@ export interface MeInfo {
   points: number
   audience?: 'INTERNAL' | 'PUBLIC' | string
   portraitCreator?: boolean
+  tutorialStep?: string
 }
 
 export interface AuthResult {
@@ -71,6 +72,10 @@ export async function logout(): Promise<void> {
 
 export async function getMe(): Promise<MeInfo> {
   return apiCall('/auth/me', { method: 'GET' })
+}
+
+export async function saveTutorialStep(step: string): Promise<void> {
+  return apiCall('/auth/tutorial', { method: 'PUT', body: { step } })
 }
 
 export interface ChangePasswordParams {

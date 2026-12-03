@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import * as api from '@/api'
+import { useTutorialStore } from '@/store/tutorial'
 import { disconnectRoomSocket } from '@/utils/roomSocket'
 import { formatPlayerName } from '@/utils/playerName'
 
@@ -293,6 +294,7 @@ export const useUserStore = defineStore('user', () => {
       points.value = me.points ?? 0
       setAudience(me.audience)
       setPortraitCreator(me.portraitCreator)
+      useTutorialStore().adopt(me.tutorialStep)
     } catch { /* token 无效时不做额外处理 */ }
   }
 
@@ -301,6 +303,7 @@ export const useUserStore = defineStore('user', () => {
   }
 
   function logout() {
+    useTutorialStore().reset()
     disconnectRoomSocket()
     token.value = ''
     userId.value = ''

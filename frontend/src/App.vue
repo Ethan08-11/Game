@@ -7,6 +7,7 @@
         </transition>
       </router-view>
       <MagicTrail />
+      <TutorialCoach />
     </div>
   </el-config-provider>
 </template>
@@ -25,6 +26,7 @@ import { connectRoomSocket, disconnectRoomSocket, subscribeRoomEvent } from '@/u
 import { ACTIVE_MATCH_KEY, clearMatchCache, isClosedRoom } from '@/utils/matchCache'
 import { formatPlayerName } from '@/utils/playerName'
 import MagicTrail from '@/components/MagicTrail.vue'
+import TutorialCoach from '@/components/TutorialCoach.vue'
 
 const elementLocale = computed(() => (lang.value === 'en' ? en : zhCn))
 const route = useRoute()

@@ -37,7 +37,7 @@
 
     <BackButton to="" :text="t('返回大厅')" @click="leaveCurrentRoom" />
 
-    <div class="left-panel" :style="{ '--friend-list-bg': `url(${matchBg})` }">
+    <div class="left-panel" data-tutorial="room-invite" :style="{ '--friend-list-bg': `url(${matchBg})` }">
       <h3 class="panel-title">好友列表</h3>
       <div class="friend-list">
         <div v-for="f in displayFriends" :key="f.id" class="friend-row">
@@ -71,11 +71,12 @@
               class="dept-badge"
               :class="{ clickable: isSelfSlot(i - 1) && !isSlotReady(i - 1) }"
               :style="{ background: getDeptColor(getSlotDept(i - 1)) }"
+              :data-tutorial="isSelfSlot(i - 1) ? 'room-dept' : undefined"
               @click="isSelfSlot(i - 1) && !isSlotReady(i - 1) && openDeptModal()"
             >
               {{ getSlotDept(i - 1) }}
             </span>
-            <span v-else-if="isSelfSlot(i - 1)" class="dept-pending clickable" @click="openDeptModal()">
+            <span v-else-if="isSelfSlot(i - 1)" class="dept-pending clickable" data-tutorial="room-dept" @click="openDeptModal()">
               选择部门
             </span>
             <span v-else class="dept-pending">未选择</span>
@@ -111,6 +112,7 @@
           readied: isSelfReady
         }"
         :disabled="!canReady"
+        data-tutorial="room-ready"
         @click="toggleReady"
       >
         {{ isSelfReady ? '已准备' : '准备' }}
@@ -131,6 +133,7 @@ import { QuestionFilled, Check } from '@element-plus/icons-vue'
 import { lang, t } from '@/i18n'
 import { useRoomStore } from '@/store/room'
 import { useUserStore } from '@/store/user'
+import { useTutorialStore } from '@/store/tutorial'
 import { extractRoomId, getRoomDetail, getCurrentRoom, leaveRoom as leaveRoomApi, abandonMatch, sendRoomInvite, setRoomDepartment, setRoomReady, setRoomMakeup, fetchMyTaskBoard, chooseRoomCustomer, confirmRoomCustomer } from '@/api'
 import { makeupLine, type MakeupOffer } from '@/utils/makeupText'
 import type { Friend } from '@/api'
@@ -155,6 +158,7 @@ const router = useRouter()
 const route = useRoute()
 const room = useRoomStore()
 const user = useUserStore()
+const tutorial = useTutorialStore()
 
 const DESIGN_W = 1280
 const DESIGN_H = 800
@@ -481,6 +485,21 @@ watch(
   { immediate: true },
 )
 
+watch(() => room.players.length, (count) => {
+  if (count >= 2 && tutorial.is('room-invite')) tutorial.setStep('room-dept')
+}, { immediate: true })
+
+watch(displayFriends, (list) => {
+  if (!tutorial.is('room-invite')) return
+  tutorial.hint = list.length === 0 ? 'no-friend' : ''
+}, { immediate: true })
+
+watch(() => [tutorial.step, room.player1Dept, room.player2Dept, mySeatIndex.value] as const, () => {
+  if (!tutorial.is('room-dept')) return
+  const dept = mySeatIndex.value === 1 ? room.player2Dept : room.player1Dept
+  if (dept) tutorial.setStep('room-ready')
+}, { immediate: true })
+
 async function enterBattle(matchId: string) {
   console.log('[enterBattle] pushing to battle', matchId)
   if (!matchId || enteringBattle.value) return
@@ -682,6 +701,7 @@ async function toggleReady() {
     console.log('[toggleReady] ready detail =', detail)
     room.syncRoomDetail(detail, String(user.userId), user.username, friendNameMap())
     patchPlayerNames()
+    if (nextReady && tutorial.is('room-ready')) tutorial.setStep('battle-goal')
     const matchId = String(detail?.matchId ?? room.matchId ?? '')
     console.log('[toggleReady] matchId =', matchId)
     if (matchId) {

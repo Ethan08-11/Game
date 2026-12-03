@@ -5,7 +5,7 @@
     <section v-if="publicEdition" class="customer-card pick-panel" :style="{ '--panel-bg': `url(${panelBg})` }">
       <div class="card-title" :style="{ backgroundImage: `url(${titleBanner})` }">{{ t('选择本局顾客') }}</div>
       <p v-if="catalogReady && !hasPortrait" class="empty-daily">{{ t('今天还没有顾客形象。请先在今日顾客上传照片，再回到这里选择。') }}</p>
-      <div v-if="catalogReady" class="pick-grid">
+      <div v-if="catalogReady" class="pick-grid" data-tutorial="pick-portrait">
         <button
           v-for="customer in pickCards"
           :key="customer.key"
@@ -22,7 +22,7 @@
         </button>
       </div>
       <div class="card-footer">
-        <button type="button" class="primary-btn" :disabled="!catalogReady || !selectedPortraitId || jumping" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="goMatchMaking">
+        <button type="button" class="primary-btn" data-tutorial="pick-confirm" :disabled="!catalogReady || !selectedPortraitId || jumping" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="goMatchMaking">
           {{ jumping ? t('跳转中...') : t('保护我们的顾客') }}
         </button>
       </div>
@@ -72,7 +72,7 @@
       </div>
 
       <div class="card-footer">
-        <button type="button" class="primary-btn" :disabled="jumping" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="goMatchMaking">
+        <button type="button" class="primary-btn" data-tutorial="pick-portrait" :disabled="jumping" :style="{ backgroundImage: `url(${titleBanner})` }" @click.stop.prevent="goMatchMaking">
           {{ jumping ? t('跳转中...') : t('保护我们的顾客') }}
         </button>
         <p class="slogan">{{ t('顾客需要您们的帮助！！！') }}</p>
@@ -82,7 +82,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useGameStore } from '@/store/game'
@@ -96,6 +96,7 @@ import titleBanner from '@/assets/title-banner.webp'
 import { getImageUrl } from '@/utils/imageUrl'
 import { customerEffectSummary } from '@/utils/customerEffectText'
 import { lang, t } from '@/i18n'
+import { useTutorialStore } from '@/store/tutorial'
 import { localizeCustomer, localizeEffect } from '@/i18n/catalog'
 
 const bgDay = bg2
@@ -107,6 +108,7 @@ const PUBLIC_PORTRAIT_KEY = 'publicSelectedPortraitId'
 const router = useRouter()
 const game = useGameStore()
 const user = useUserStore()
+const tutorial = useTutorialStore()
 const publicEdition = computed(() => user.audience === 'PUBLIC')
 const jumping = ref(false)
 const catalog = ref<CustomerApiItem[]>([])
@@ -196,6 +198,7 @@ function choosePortrait(customer: PickCard) {
   }
   selectedPortraitId.value = String(customer.portraitId)
   selectedCustomerId.value = String(customer.customerTypeId ?? '')
+  if (tutorial.is('pick-portrait')) tutorial.setStep('pick-confirm')
 }
 
 function shownCatalog(customer: CustomerApiItem) {
@@ -269,6 +272,15 @@ onMounted(async () => {
   }
 })
 
+watch([catalogReady, hasPortrait], () => {
+  if (!tutorial.is('pick-portrait')) return
+  if (!publicEdition.value) {
+    tutorial.hint = 'internal'
+    return
+  }
+  tutorial.hint = catalogReady.value && !hasPortrait.value ? 'no-portrait' : ''
+}, { immediate: true })
+
 async function goMatchMaking() {
   if (jumping.value) return
   if (publicEdition.value && (!selectedCustomerId.value || !selectedPortraitId.value)) return
@@ -278,7 +290,9 @@ async function goMatchMaking() {
       sessionStorage.setItem(PUBLIC_CUSTOMER_KEY, selectedCustomerId.value)
       sessionStorage.setItem(PUBLIC_PORTRAIT_KEY, selectedPortraitId.value)
     }
-    await router.push({ path: '/matchmaking', query: { openDept: '1' } })
+    if (tutorial.is('pick-portrait') || tutorial.is('pick-confirm')) tutorial.setStep('room-invite')
+    const duringTutorial = tutorial.is('room-invite')
+    await router.push({ path: '/matchmaking', query: duringTutorial ? {} : { openDept: '1' } })
   } finally {
     jumping.value = false
   }

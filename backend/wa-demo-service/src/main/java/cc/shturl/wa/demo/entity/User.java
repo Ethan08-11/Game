@@ -19,6 +19,8 @@ public class User extends BaseEntity {
     private String audience;
     /** 1 可生成今日顾客。只发给这次改动前已经存在的对外版账号。 */
     private Integer portraitCreator;
+    /** 教学进度。done 表示已结束，老账号默认 done。 */
+    private String tutorialStep;
     private LocalDateTime lastLoginAt;
 }
 
