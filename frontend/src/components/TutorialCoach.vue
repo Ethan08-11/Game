@@ -75,7 +75,7 @@ function word(key: string) {
 }
 
 function documentBlocked() {
-  return Array.from(document.querySelectorAll('.el-overlay, .reconnect-overlay, .void-blocked-overlay')).some((node) => {
+  return Array.from(document.querySelectorAll('.el-overlay, .reconnect-overlay, .void-blocked-overlay, .target-overlay')).some((node) => {
     const style = window.getComputedStyle(node)
     return style.display !== 'none' && style.visibility !== 'hidden' && Number(style.opacity) !== 0
   })
