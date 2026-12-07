@@ -3,9 +3,9 @@
 -- 表上采购编号 P-19 已被「盐引官」占用，这张新的采购基础卡用 P-39。
 -- 采购留在采购部；营销、设计、技术、人事、行政放公共部。
 -- id 293–298：接在 AD-10（292）之后。必须在 018 之后执行，否则会被停用。
--- 表上六张都是收藏，胜利后解锁。
-INSERT INTO `cards` (`id`,`card_code`,`card_name`,`dept_id`,`dept_type`,`cost`,`card_type`,`description`,`image_url`,`combo_card_id`,`is_unique`,`require_unlock`,`status`,`created_at`,`updated_at`) SELECT 293, 'P-39', 'Felicity', 2, 'purchase', 1, 'defend', '为自己增加 4 点防御，并恢复自己 1 点血量', '/images/cards/采购_Felicity.webp', NULL, 0, 1, 1, NOW(), NOW() WHERE NOT EXISTS (SELECT 1 FROM `cards` WHERE `card_code` = 'P-39');
-UPDATE `cards` SET `card_name` = 'Felicity', `description` = '为自己增加 4 点防御，并恢复自己 1 点血量', `card_type` = 'defend', `cost` = 1, `dept_id` = 2, `dept_type` = 'purchase', `image_url` = '/images/cards/采购_Felicity.webp', `require_unlock` = 1, `status` = 1 WHERE `card_code` = 'P-39';
+-- 采购是基础，直接可进对局。其余是收藏，胜利后解锁。
+INSERT INTO `cards` (`id`,`card_code`,`card_name`,`dept_id`,`dept_type`,`cost`,`card_type`,`description`,`image_url`,`combo_card_id`,`is_unique`,`require_unlock`,`status`,`created_at`,`updated_at`) SELECT 293, 'P-39', 'Felicity', 2, 'purchase', 1, 'defend', '为自己增加 4 点防御，并恢复自己 1 点血量', '/images/cards/采购_Felicity.webp', NULL, 0, 0, 1, NOW(), NOW() WHERE NOT EXISTS (SELECT 1 FROM `cards` WHERE `card_code` = 'P-39');
+UPDATE `cards` SET `card_name` = 'Felicity', `description` = '为自己增加 4 点防御，并恢复自己 1 点血量', `card_type` = 'defend', `cost` = 1, `dept_id` = 2, `dept_type` = 'purchase', `image_url` = '/images/cards/采购_Felicity.webp', `require_unlock` = 0, `status` = 1 WHERE `card_code` = 'P-39';
 DELETE e FROM `card_effects` e INNER JOIN `cards` c ON c.id = e.card_id WHERE c.card_code = 'P-39';
 INSERT INTO `card_effects` (`card_id`,`effect_order`,`effect_scope`,`effect_type`,`trigger_timing`,`trigger_delay`,`remaining_triggers`,`stack_rule`,`duration_rounds`,`value`,`target_rule`,`extra_data`,`created_at`,`updated_at`) SELECT c.id, 1, 'SELF', 'ADD_SHIELD', 'IMMEDIATE', 0, 1, 'STACK', 0, 4, 'SELF', NULL, NOW(), NOW() FROM `cards` c WHERE c.card_code = 'P-39';
 INSERT INTO `card_effects` (`card_id`,`effect_order`,`effect_scope`,`effect_type`,`trigger_timing`,`trigger_delay`,`remaining_triggers`,`stack_rule`,`duration_rounds`,`value`,`target_rule`,`extra_data`,`created_at`,`updated_at`) SELECT c.id, 2, 'SELF', 'HEAL_PLAYER', 'IMMEDIATE', 0, 1, 'STACK', 0, 1, 'SELF', NULL, NOW(), NOW() FROM `cards` c WHERE c.card_code = 'P-39';

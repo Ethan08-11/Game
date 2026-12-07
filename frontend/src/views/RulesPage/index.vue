@@ -16,7 +16,7 @@
         <section class="rule-section">
           <h3>基本流程</h3>
           <ul>
-            <li>每人牌库尽量凑满 30 张。当前用本部门成员卡：基础每种 2 张 + 本部门收藏各 1 张，再用公共部基础卡补位（雇佣兵、物流骑士、营销大力士）。设计部文艺射手、技术部工兵、财务部补给牧师、人事部占卜家、行政部行政文职，以及后来加进公共部的收藏，都要胜利解锁后才会进入对局。销售部新增收藏只进销售部。中立卡已下架。不含对方部门。解锁不足时可少于 30 张，够了就必须满 30 张</li>
+            <li>每人牌库尽量凑满 40 张。本部门基础牌全部各 2 张，已解锁的本部门收藏各 1 张，公共基础牌 6 张各 1 张，剩下的空位给已解锁的公共收藏，每种 1 张，优先带最近没打过的。不含对方部门，中立卡不进组。解锁不足时可少于 40 张，够了就必须满 40 张</li>
             <li>开局双方查看手牌后，由房主决定谁先出牌</li>
             <li>每回合从牌堆抽满 5 张手牌</li>
             <li>玩家轮流打出卡牌，消耗调用机会；结束回合时手中剩余牌进入弃牌</li>
@@ -91,7 +91,7 @@
         <section class="rule-section">
           <h3>Flow</h3>
           <ul>
-            <li>Each deck aims for 30 cards: 2 copies of each department basic card, 1 of each unlocked department collectible, then public basics to fill. Public collectibles enter only after a win unlocks them. Neutral cards are retired. You do not bring the other department. A short collection may be under 30; once you have enough, the deck must be 30.</li>
+            <li>Each deck aims for 40 cards: 2 copies of every department basic card, 1 of each unlocked department collectible, 6 public basics, then unlocked public collectibles for the rest, one each, preferring cards that have sat out. You do not bring the other department. Neutral cards stay out. A short collection may be under 40; once you have enough, the deck must be 40.</li>
             <li>Both sides see their hands, then the host chooses who plays first.</li>
             <li>Each round draws back up to 5 cards.</li>
             <li>Players take turns spending Calls. Cards still in hand are discarded at the end of the turn.</li>
@@ -134,7 +134,7 @@
         </section>
         <section class="rule-section">
           <h3>Rewards</h3>
-          <p>Matches no longer pay gold. Gold comes from quests. A win also unlocks one collectible card you do not own yet. Locked cards do not appear in matches. Department basics are always in the deck. Unlocked collectibles have their own slots, and cards that have sat out are drawn first.</p>
+          <p>Matches no longer pay gold. Gold comes from quests. A win also unlocks one collectible card you do not own yet. Locked cards do not appear in matches. Department basics go in as two copies. Unlocked department collectibles all go in as one copy. Six public basics and the remaining public collectibles follow, one each, with cards that have sat out chosen first.</p>
         </section>
         <section class="rule-section">
           <h3>Accounts and teams</h3>

@@ -103,11 +103,8 @@ import java.util.stream.Collectors;
 public class MatchServiceImpl implements MatchService {
     private static final Logger logger = LoggerFactory.getLogger(MatchServiceImpl.class);
     private static final int PLAYER_COUNT = 2;
-    private static final int DECK_SIZE = 30;
-    private static final int DEPT_STARTER_UNIQUE_CAP = 10;
+    private static final int DECK_SIZE = 40;
     private static final int DEPT_STARTER_COPIES = 2;
-    private static final int DEPT_COLLECTIBLE_SLOTS = 8;
-    private static final int SHARED_COLLECTIBLE_SLOTS = 6;
     private static final int SHARED_STARTER_SLOTS = 6;
     private static final int INITIAL_HAND_SIZE = 5;
     /** 双方各自只看上一把。连续两把顾客不同，隔一把可以再遇到同一位。 */
@@ -782,18 +779,7 @@ public class MatchServiceImpl implements MatchService {
             effectResults.add(new CardEffectResp("NULLIFY_NEXT_CARD", "IMMEDIATE", "PLAYER", currentUserId,
                     1, 0, null, null, false, match.getCurrentRound(), nullify.getId(), null));
         } else {
-            MatchPendingEffects damageBonus = findNextDamageBonus(matchId, currentUserId);
-            boolean consumeDamageBonus = damageBonus != null && configuredEffects.stream()
-                    .anyMatch(effect -> "DAMAGE_BOSS".equals(effect.getEffectType()));
-            if (consumeDamageBonus) {
-                int bonus = Math.max(value(damageBonus.getEffectValue()), 0);
-                for (CardEffects effect : configuredEffects) {
-                    if ("DAMAGE_BOSS".equals(effect.getEffectType())) {
-                        effect.setValue(value(effect.getValue()) + bonus);
-                        break;
-                    }
-                }
-            }
+            applyPendingNextDamage(matchId, currentUserId, configuredEffects);
             applyNextTypedBonus(matchId, currentUserId, "ADD_NEXT_SHIELD", configuredEffects,
                     effect -> "ADD_SHIELD".equals(effect.getEffectType()));
             applyNextTypedBonus(matchId, currentUserId, "ADD_NEXT_HEAL", configuredEffects,
@@ -808,11 +794,6 @@ public class MatchServiceImpl implements MatchService {
             schedulePendingEffects(match, actor, instance, target, configuredEffects, nextCardMultipliers, effectResults);
             multiplier = displayedNextCardMultiplier(nextCardMultipliers, configuredEffects);
             consumeMatchedNextCardMultipliers(nextCardMultipliers, configuredEffects);
-            if (consumeDamageBonus) {
-                damageBonus.setRemainingTriggers(0);
-                damageBonus.setStatus("RESOLVED");
-                matchPendingEffectsMapper.updateById(damageBonus);
-            }
             if (configuredEffects.stream().anyMatch(effect -> "ADD_SHIELD".equals(effect.getEffectType()))) {
                 MatchPendingEffects zeroShield = findHookPending(matchId, currentUserId, "ZERO_DEFENSE_SHIELD");
                 if (zeroShield != null) {
@@ -989,9 +970,10 @@ public class MatchServiceImpl implements MatchService {
     }
 
     /**
-     * 本部门成员卡组牌：基础每种 2 张 + 本部门收藏各 1 张，再用公共部基础卡（雇佣兵、物流骑士、营销大力士）和已解锁的公共部收藏（设计部文艺射手、技术部工兵、财务部补给牧师、人事部占卜家、行政部行政文职）补位。中立卡仍停用。
-     * 采购基础卡更少时，多出的空位优先加本部门收藏。收藏名额优先给最近没上场过的已解锁卡。
-     * 解锁不足时可以少于 30 张；够填满时必须正好 30 张。
+     * 牌组 40 张。本部门基础全部各 2 张，已解锁的本部门收藏各 1 张，
+     * 公共基础 6 张各 1 张，其余空位给公共收藏各 1 张。都优先最近没上场的。
+     * 对面部门不进组。解锁不够 40 张时有多少带多少，不用同一张牌硬凑。
+     * 够填满时必须正好 40 张。
      */
     private List<Long> buildUnlockedDeckCardIds(Long userId, String deptType) {
         Set<Long> playable = cardCollectionService.listPlayableCardIds(userId);
@@ -1032,35 +1014,21 @@ public class MatchServiceImpl implements MatchService {
         Map<Long, Long> lastSeen = lastSeenCardSeq(userId);
         List<Long> cardIds = new ArrayList<>(DECK_SIZE);
         Set<Long> used = new HashSet<>();
-        int starterUnique = Math.min(DEPT_STARTER_UNIQUE_CAP, coreStarters.size());
+        int starterUnique = coreStarters.size();
+        if (starterUnique * DEPT_STARTER_COPIES > DECK_SIZE) {
+            starterUnique = DECK_SIZE / DEPT_STARTER_COPIES;
+        }
         if (starterUnique > 0) {
             List<Long> starters = pickUniqueWithCopies(coreStarters, starterUnique, DEPT_STARTER_COPIES);
             cardIds.addAll(starters);
             used.addAll(starters);
         }
-        int remaining = Math.max(DECK_SIZE - cardIds.size(), 0);
-        int bandTotal = DEPT_COLLECTIBLE_SLOTS + SHARED_COLLECTIBLE_SLOTS + SHARED_STARTER_SLOTS;
-        int wantDeptColl;
-        int wantSharedColl;
-        int wantSharedStart;
-        if (remaining >= bandTotal) {
-            wantDeptColl = DEPT_COLLECTIBLE_SLOTS + (remaining - bandTotal);
-            wantSharedColl = SHARED_COLLECTIBLE_SLOTS;
-            wantSharedStart = SHARED_STARTER_SLOTS;
-        } else {
-            wantDeptColl = Math.round(remaining * (DEPT_COLLECTIBLE_SLOTS / (float) bandTotal));
-            wantSharedColl = Math.round(remaining * (SHARED_COLLECTIBLE_SLOTS / (float) bandTotal));
-            wantSharedStart = Math.max(0, remaining - wantDeptColl - wantSharedColl);
-        }
-        cardIds.addAll(takeDistinct(preferUnseen(coreCollectibles, lastSeen), wantDeptColl, used, false));
-        cardIds.addAll(takeDistinct(preferUnseen(sharedCollectibles, lastSeen), wantSharedColl, used, false));
-        cardIds.addAll(takeDistinct(preferUnseen(sharedStarters, lastSeen), wantSharedStart, used, true));
+        cardIds.addAll(takeDistinct(preferUnseen(coreCollectibles, lastSeen), DECK_SIZE - cardIds.size(), used, false));
+        int sharedStarterBudget = Math.min(SHARED_STARTER_SLOTS, Math.max(DECK_SIZE - cardIds.size(), 0));
+        cardIds.addAll(takeDistinct(preferUnseen(sharedStarters, lastSeen), sharedStarterBudget, used, false));
+        cardIds.addAll(takeDistinct(preferUnseen(sharedCollectibles, lastSeen), DECK_SIZE - cardIds.size(), used, false));
         if (cardIds.size() < DECK_SIZE) {
-            List<Cards> leftover = new ArrayList<>();
-            leftover.addAll(preferUnseen(coreCollectibles, lastSeen));
-            leftover.addAll(preferUnseen(sharedCollectibles, lastSeen));
-            leftover.addAll(sharedStarters);
-            cardIds.addAll(takeDistinct(leftover, DECK_SIZE - cardIds.size(), used, false));
+            cardIds.addAll(takeDistinct(preferUnseen(sharedStarters, lastSeen), DECK_SIZE - cardIds.size(), used, false));
         }
         if (cardIds.isEmpty() || cardIds.size() > DECK_SIZE) {
             throw new BusinessException("牌组生成数量异常");
@@ -1839,13 +1807,6 @@ public class MatchServiceImpl implements MatchService {
         matchPendingEffectsMapper.updateById(bonus);
     }
 
-    private MatchPendingEffects findNextDamageBonus(Long matchId, Long userId) {
-        return matchPendingEffectsMapper.selectOne(Wrappers.<MatchPendingEffects>lambdaQuery()
-                .eq(MatchPendingEffects::getMatchId, matchId).eq(MatchPendingEffects::getSourceUserId, userId)
-                .eq(MatchPendingEffects::getEffectType, "ADD_NEXT_DAMAGE")
-                .eq(MatchPendingEffects::getStatus, "PENDING").orderByAsc(MatchPendingEffects::getId).last("LIMIT 1"));
-    }
-
     private List<MatchPendingEffects> listNextCardMultipliers(Long matchId, Long userId) {
         return matchPendingEffectsMapper.selectList(Wrappers.<MatchPendingEffects>lambdaQuery()
                 .eq(MatchPendingEffects::getMatchId, matchId).eq(MatchPendingEffects::getSourceUserId, userId)
@@ -1887,6 +1848,39 @@ public class MatchServiceImpl implements MatchService {
             shown = Math.max(shown, nextCardFactor(pendings, effect.getEffectType()));
         }
         return shown;
+    }
+
+    private void applyPendingNextDamage(Long matchId, Long userId, List<CardEffects> effects) {
+        MatchPendingEffects bonus = matchPendingEffectsMapper.selectOne(Wrappers.<MatchPendingEffects>lambdaQuery()
+                .eq(MatchPendingEffects::getMatchId, matchId)
+                .eq(MatchPendingEffects::getSourceUserId, userId)
+                .eq(MatchPendingEffects::getEffectType, "ADD_NEXT_DAMAGE")
+                .eq(MatchPendingEffects::getStatus, "PENDING")
+                .orderByAsc(MatchPendingEffects::getId)
+                .last("LIMIT 1"));
+        if (bonus == null) {
+            return;
+        }
+        Set<String> types = NextCardMultiplierRules.bonusTypes(bonus.getExtraData());
+        if (!types.isEmpty() && !types.contains("DAMAGE_BOSS")) {
+            return;
+        }
+        int extra = Math.max(value(bonus.getEffectValue()), 0);
+        boolean hit = false;
+        for (CardEffects effect : effects) {
+            if (!"DAMAGE_BOSS".equals(effect.getEffectType())) {
+                continue;
+            }
+            effect.setValue(value(effect.getValue()) + extra);
+            hit = true;
+            break;
+        }
+        if (!hit) {
+            return;
+        }
+        bonus.setRemainingTriggers(0);
+        bonus.setStatus("RESOLVED");
+        matchPendingEffectsMapper.updateById(bonus);
     }
 
     private void consumeMatchedNextCardMultipliers(List<MatchPendingEffects> pendings, List<CardEffects> effects) {
@@ -3327,7 +3321,7 @@ public class MatchServiceImpl implements MatchService {
                 Wrappers.<MatchPendingEffects>lambdaQuery().eq(MatchPendingEffects::getMatchId, match.getId())
                         .eq(MatchPendingEffects::getTriggerRound, roundNo).eq(MatchPendingEffects::getStatus, "PENDING"));
         for (MatchPendingEffects pending : pendingEffects) {
-            if (isPersistentHook(pending.getEffectType())) {
+            if (isPersistentHook(pending.getEffectType()) || "ADD_NEXT_DAMAGE".equals(pending.getEffectType())) {
                 continue;
             }
             if ("DAMAGE_BOSS".equals(pending.getEffectType())) {
