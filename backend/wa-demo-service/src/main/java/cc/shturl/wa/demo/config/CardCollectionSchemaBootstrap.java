@@ -71,6 +71,7 @@ public class CardCollectionSchemaBootstrap implements ApplicationRunner {
         runScript("db/053_felicity_collectible_cards.sql");
         runScript("db/054_riley_collectible_cards.sql");
         runScript("db/055_nico_collectible_cards.sql");
+        runScript("db/056_ancy_collectible_cards.sql");
         log.info("Card collection schema bootstrap finished.");
     }
 
