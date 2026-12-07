@@ -65,6 +65,13 @@ public class CardCollectionSchemaBootstrap implements ApplicationRunner {
         runScript("db/038_public_hr_oracle_cards.sql");
         runScript("db/039_public_admin_clerk_cards.sql");
         runScript("db/049_ethan_collectible_cards.sql");
+        runScript("db/050_sandra_collectible_cards.sql");
+        runScript("db/051_iris_collectible_cards.sql");
+        runScript("db/052_charlene_collectible_cards.sql");
+        runScript("db/053_felicity_collectible_cards.sql");
+        runScript("db/054_riley_collectible_cards.sql");
+        runScript("db/055_nico_collectible_cards.sql");
+        runScript("db/056_ancy_collectible_cards.sql");
         log.info("Card collection schema bootstrap finished.");
     }
 

@@ -782,6 +782,24 @@ public class MatchServiceImpl implements MatchService {
             effectResults.add(new CardEffectResp("NULLIFY_NEXT_CARD", "IMMEDIATE", "PLAYER", currentUserId,
                     1, 0, null, null, false, match.getCurrentRound(), nullify.getId(), null));
         } else {
+            MatchPendingEffects damageBonus = findNextDamageBonus(matchId, currentUserId);
+            boolean consumeDamageBonus = damageBonus != null && configuredEffects.stream()
+                    .anyMatch(effect -> "DAMAGE_BOSS".equals(effect.getEffectType()));
+            if (consumeDamageBonus) {
+                int bonus = Math.max(value(damageBonus.getEffectValue()), 0);
+                for (CardEffects effect : configuredEffects) {
+                    if ("DAMAGE_BOSS".equals(effect.getEffectType())) {
+                        effect.setValue(value(effect.getValue()) + bonus);
+                        break;
+                    }
+                }
+            }
+            applyNextTypedBonus(matchId, currentUserId, "ADD_NEXT_SHIELD", configuredEffects,
+                    effect -> "ADD_SHIELD".equals(effect.getEffectType()));
+            applyNextTypedBonus(matchId, currentUserId, "ADD_NEXT_HEAL", configuredEffects,
+                    effect -> "HEAL_PLAYER".equals(effect.getEffectType()));
+            applyNextTypedBonus(matchId, currentUserId, "ADD_NEXT_PIERCE", configuredEffects,
+                    effect -> "DAMAGE_BOSS".equals(effect.getEffectType()) && parseIgnoreShield(effect.getExtraData()));
             for (CardEffects effect : configuredEffects) {
                 if ("IMMEDIATE".equals(effect.getTriggerTiming())) {
                     applyImmediateEffect(match, bully, actor, target, effect, nextCardMultipliers, effectResults, instance);
@@ -790,6 +808,11 @@ public class MatchServiceImpl implements MatchService {
             schedulePendingEffects(match, actor, instance, target, configuredEffects, nextCardMultipliers, effectResults);
             multiplier = displayedNextCardMultiplier(nextCardMultipliers, configuredEffects);
             consumeMatchedNextCardMultipliers(nextCardMultipliers, configuredEffects);
+            if (consumeDamageBonus) {
+                damageBonus.setRemainingTriggers(0);
+                damageBonus.setStatus("RESOLVED");
+                matchPendingEffectsMapper.updateById(damageBonus);
+            }
             if (configuredEffects.stream().anyMatch(effect -> "ADD_SHIELD".equals(effect.getEffectType()))) {
                 MatchPendingEffects zeroShield = findHookPending(matchId, currentUserId, "ZERO_DEFENSE_SHIELD");
                 if (zeroShield != null) {
@@ -1788,6 +1811,39 @@ public class MatchServiceImpl implements MatchService {
     private boolean isSharedDept(String cardDept) {
         String card = cardDept == null ? "" : cardDept.trim().toLowerCase();
         return !card.isEmpty() && !SALES.equals(card) && !PURCHASE.equals(card);
+    }
+
+    private void applyNextTypedBonus(Long matchId, Long userId, String pendingType, List<CardEffects> effects,
+                                     java.util.function.Predicate<CardEffects> match) {
+        MatchPendingEffects bonus = matchPendingEffectsMapper.selectOne(Wrappers.<MatchPendingEffects>lambdaQuery()
+                .eq(MatchPendingEffects::getMatchId, matchId).eq(MatchPendingEffects::getSourceUserId, userId)
+                .eq(MatchPendingEffects::getEffectType, pendingType)
+                .eq(MatchPendingEffects::getStatus, "PENDING").orderByAsc(MatchPendingEffects::getId).last("LIMIT 1"));
+        if (bonus == null) {
+            return;
+        }
+        int extra = Math.max(value(bonus.getEffectValue()), 0);
+        boolean hit = false;
+        for (CardEffects effect : effects) {
+            if (match.test(effect)) {
+                effect.setValue(value(effect.getValue()) + extra);
+                hit = true;
+                break;
+            }
+        }
+        if (!hit) {
+            return;
+        }
+        bonus.setRemainingTriggers(0);
+        bonus.setStatus("RESOLVED");
+        matchPendingEffectsMapper.updateById(bonus);
+    }
+
+    private MatchPendingEffects findNextDamageBonus(Long matchId, Long userId) {
+        return matchPendingEffectsMapper.selectOne(Wrappers.<MatchPendingEffects>lambdaQuery()
+                .eq(MatchPendingEffects::getMatchId, matchId).eq(MatchPendingEffects::getSourceUserId, userId)
+                .eq(MatchPendingEffects::getEffectType, "ADD_NEXT_DAMAGE")
+                .eq(MatchPendingEffects::getStatus, "PENDING").orderByAsc(MatchPendingEffects::getId).last("LIMIT 1"));
     }
 
     private List<MatchPendingEffects> listNextCardMultipliers(Long matchId, Long userId) {
