@@ -36,6 +36,15 @@ class NextCardMultiplierRulesTest {
     }
 
     @Test
+    void nextDamageBonusReadsEffectTypes() {
+        Set<String> types = NextCardMultiplierRules.bonusTypes(
+                "{\"effectTypes\":[\"DAMAGE_BOSS\"],\"consumeAfterUse\":true}");
+        assertEquals(Set.of("DAMAGE_BOSS"), types);
+        assertTrue(NextCardMultiplierRules.bonusTypes(null).isEmpty());
+        assertTrue(NextCardMultiplierRules.bonusTypes(DAMAGE).isEmpty());
+    }
+
+    @Test
     void eachBuffCoversOnlyItsOwnEffect() {
         Set<String> shield = NextCardMultiplierRules.effectTypes(SHIELD);
         Set<String> damage = NextCardMultiplierRules.effectTypes(DAMAGE);
