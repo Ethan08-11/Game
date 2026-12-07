@@ -9,6 +9,7 @@ import java.util.regex.Pattern;
 public final class NextCardMultiplierRules {
 
     private static final Pattern TYPE_BLOCK = Pattern.compile("\"multiplyEffectTypes\"\\s*:\\s*\\[([^\\]]*)]");
+    private static final Pattern BONUS_BLOCK = Pattern.compile("\"effectTypes\"\\s*:\\s*\\[([^\\]]*)]");
     private static final Pattern TYPE_NAME = Pattern.compile("\"([A-Z_]+)\"");
 
     private NextCardMultiplierRules() {
@@ -45,5 +46,22 @@ public final class NextCardMultiplierRules {
 
     public static boolean covers(Set<String> types, String effectType) {
         return types == null || types.isEmpty() || types.contains(effectType);
+    }
+
+    /** 下一张伤害 +N 写在 effectTypes 里。没写时返回空集，由调用方只加到伤害上。 */
+    public static Set<String> bonusTypes(String extraData) {
+        Set<String> types = new LinkedHashSet<>();
+        if (extraData == null || extraData.isBlank()) {
+            return types;
+        }
+        Matcher block = BONUS_BLOCK.matcher(extraData);
+        if (!block.find()) {
+            return types;
+        }
+        Matcher names = TYPE_NAME.matcher(block.group(1));
+        while (names.find()) {
+            types.add(names.group(1));
+        }
+        return types;
     }
 }
