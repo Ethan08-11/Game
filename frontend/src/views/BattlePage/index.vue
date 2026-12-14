@@ -79,12 +79,15 @@
             :class="{ 'is-waiting': !canRevealHand, 'is-mult': handMultPulse }"
             :style="{ '--card-width': cardWidth + 'px', '--hand-slot-width': handSlotWidth + 'px', '--hand-overlap': handOverlap + 'px', '--cost-top': cardCostTop + 'px', '--cost-left': cardCostLeft + 'px', '--cost-size': cardCostSize + 'px', '--dept-top': cardDeptTop + 'px', '--dept-left': cardDeptLeft + 'px', '--name-top': cardNameTop + 'px', '--name-left': cardNameLeft + 'px', '--desc-top': cardDescTop + 'px', '--desc-left': cardDescLeft + 'px', '--tag-top': cardTagTop + 'px', '--tag-left': cardTagLeft + 'px', '--effect-top': cardEffectTop + 'px', '--effect-left': cardEffectLeft + 'px', '--effect-size': cardEffectSize + 'px' }"
           >
+            <div v-if="handStamps.length" class="hand-stamps">
+              <span v-for="stamp in handStamps" :key="stamp.text" class="hand-stamp" :class="stamp.kind">{{ stamp.text }}</span>
+            </div>
             <template v-if="canRevealHand">
               <div
                 v-for="(card, index) in activeHand"
                 :key="card.id"
                 class="hand-flip"
-                :class="{ 'is-flipped': handFlipped }"
+                :class="{ 'is-flipped': handFlipped, 'is-boosted': !!boostedBadge(card) }"
                 :style="{ '--flip-delay': `${Math.min(index, 6) * 55}ms`, '--hand-z': index + 1 }"
               >
                 <div class="hand-flip-inner">
@@ -95,10 +98,11 @@
                       :dept="card.dept"
                       :cost="card.cost"
                       :type="card.type"
-                      :description="card.description"
+                      :description="boostedDescription(card)"
                       :damage="card.damage || 0"
                       :shield="card.shield || 0"
                       :image-url="card.imageUrl"
+                      :badge="boostedBadge(card)"
                       :disabled="!canActWithActivePlayer || !canAffordCard(card) || heroFxPlaying"
                       @play="playCard(card)"
                     />
@@ -360,6 +364,17 @@
             :defense="players[0].defense"
           />
         </div>
+        <div v-if="hooksForSeat(0).length" class="armed-dock">
+          <div
+            v-for="hook in hooksForSeat(0)"
+            :key="hook.id"
+            class="armed-token"
+            :class="{ 'is-flip': flippingHookIds.includes(hook.id), 'is-gold': isNextCardHook(hook) }"
+          >
+            <img :src="hookImage(hook)" alt="" />
+            <span>{{ hookBadge(hook) }}</span>
+          </div>
+        </div>
         <div v-if="showSeatHandDock(0)" class="teammate-hand-dock">
           <div v-if="isTeammateSeat(0) && canSeeTeammateHand" class="teammate-mini-hand">
             <div
@@ -428,6 +443,17 @@
             :is-self="sameBattleUserId(players[1]?.userId, user.userId)"
             :defense="players[1].defense"
           />
+        </div>
+        <div v-if="hooksForSeat(1).length" class="armed-dock">
+          <div
+            v-for="hook in hooksForSeat(1)"
+            :key="hook.id"
+            class="armed-token"
+            :class="{ 'is-flip': flippingHookIds.includes(hook.id), 'is-gold': isNextCardHook(hook) }"
+          >
+            <img :src="hookImage(hook)" alt="" />
+            <span>{{ hookBadge(hook) }}</span>
+          </div>
         </div>
         <div v-if="showSeatHandDock(1)" class="teammate-hand-dock">
           <div v-if="isTeammateSeat(1) && canSeeTeammateHand" class="teammate-mini-hand">
@@ -531,6 +557,13 @@
         :class="mark.tone"
         :style="mark.style"
       >{{ mark.text }}</div>
+    </div>
+
+    <div v-if="ceremony" class="armed-ceremony" aria-hidden="true">
+      <div class="armed-ceremony-card" :class="`is-${ceremony.mode}`">
+        <img :src="hookImage(ceremony.hook)" alt="" />
+        <span class="armed-ceremony-label">{{ ceremony.label }}</span>
+      </div>
     </div>
 
     <div class="match-chat-dock">
@@ -724,6 +757,30 @@ const heroFxPlaying = ref(false)
 const fundsPulse = ref(false)
 const pilePulse = ref(false)
 const handMultPulse = ref(false)
+type ArmedHook = {
+  id: string
+  sourceUserId: string
+  effectType: string
+  effectValue: number
+  triggerRound: number
+  cardName: string
+  imageUrl: string
+  extraData: string
+}
+type CeremonyItem = { hook: ArmedHook; mode: 'arm' | 'enter' | 'resolve' | 'shatter'; label: string }
+const pendingHooks = ref<ArmedHook[]>([])
+const flippingHookIds = ref<string[]>([])
+const ceremony = ref<CeremonyItem | null>(null)
+let ceremonyToken = 0
+let flipTimer = 0
+const shownArmedKeys = new Set<string>()
+const ROUND_RESOLVE_TYPES = new Set([
+  'DAMAGE_BOSS', 'REDUCE_BOSS_ATTACK', 'ADD_SHIELD', 'HEAL_PLAYER', 'DRAW_CARDS', 'ADD_ACTION_POINTS',
+])
+const ENTRANCE_TYPES = new Set(['COUNTER_ON_HIT', 'DODGE_NEXT_HIT', 'SKIP_BULLY_ATTACK'])
+const NEXT_CARD_TYPES = new Set([
+  'ADD_NEXT_DAMAGE', 'ADD_NEXT_SHIELD', 'ADD_NEXT_HEAL', 'ADD_NEXT_PIERCE', 'MULTIPLY_NEXT_CARD',
+])
 const fxGlow = ref<Record<number, string>>({})
 const bullyHudRef = ref<HTMLElement | null>(null)
 const drawPileRef = ref<HTMLElement | null>(null)
@@ -1345,6 +1402,249 @@ function mapCard(card: any): BattleCard {
   }
 }
 
+function mapPendingHooks(detail: any): ArmedHook[] {
+  const raw = detail?.pendingHooks ?? detail?.pending_hooks ?? []
+  if (!Array.isArray(raw)) return []
+  return raw.map((item: any) => ({
+    id: String(item?.id ?? ''),
+    sourceUserId: String(item?.sourceUserId ?? item?.source_user_id ?? ''),
+    effectType: String(item?.effectType ?? item?.effect_type ?? ''),
+    effectValue: Number(item?.effectValue ?? item?.effect_value ?? 0) || 0,
+    triggerRound: Number(item?.triggerRound ?? item?.trigger_round ?? 0) || 0,
+    cardName: String(item?.cardName ?? item?.card_name ?? ''),
+    imageUrl: String(item?.imageUrl ?? item?.image_url ?? ''),
+    extraData: typeof item?.extraData === 'string' ? item.extraData : JSON.stringify(item?.extraData ?? item?.extra_data ?? ''),
+  })).filter((item: ArmedHook) => item.id && item.effectType)
+}
+
+function hookExtraTypes(hook: ArmedHook) {
+  try {
+    const extra = JSON.parse(hook.extraData || '{}')
+    const types = extra.multiplyEffectTypes || extra.multiply_effect_types || extra.effectTypes || extra.effect_types || []
+    return Array.isArray(types) ? types.map((item: unknown) => String(item)) : []
+  } catch {
+    return [] as string[]
+  }
+}
+
+function isNextCardHook(hook: ArmedHook) {
+  return NEXT_CARD_TYPES.has(hook.effectType)
+}
+
+function selfHookMods() {
+  const hooks = pendingHooks.value.filter((hook) => sameBattleUserId(hook.sourceUserId, user.userId))
+  let damageMul = 1
+  let shieldMul = 1
+  let healMul = 1
+  let addDamage = 0
+  let addShield = 0
+  let addHeal = 0
+  let addPierce = 0
+  for (const hook of hooks) {
+    const amount = Math.max(0, Math.round(hook.effectValue))
+    if (hook.effectType === 'MULTIPLY_NEXT_CARD') {
+      const times = Math.max(2, amount || 2)
+      const types = hookExtraTypes(hook)
+      if (!types.length || types.includes('DAMAGE_BOSS')) damageMul *= times
+      if (types.includes('ADD_SHIELD')) shieldMul *= times
+      if (types.includes('HEAL_PLAYER')) healMul *= times
+    } else if (hook.effectType === 'ADD_NEXT_DAMAGE') addDamage += amount
+    else if (hook.effectType === 'ADD_NEXT_SHIELD') addShield += amount
+    else if (hook.effectType === 'ADD_NEXT_HEAL') addHeal += amount
+    else if (hook.effectType === 'ADD_NEXT_PIERCE') addPierce += amount
+  }
+  return { damageMul, shieldMul, healMul, addDamage, addShield, addHeal, addPierce }
+}
+
+function scaleNumbers(text: string, pattern: RegExp, mul: number, firstAdd: number) {
+  if (mul === 1 && !firstAdd) return text
+  let first = true
+  return text.replace(pattern, (full, num: string) => {
+    const add = first ? firstAdd : 0
+    first = false
+    const next = Math.max(0, Math.round((Number(num) + add) * mul))
+    return full.replace(num, String(next))
+  })
+}
+
+function boostedDescription(card: BattleCard) {
+  const mods = selfHookMods()
+  const idle = mods.damageMul === 1 && mods.shieldMul === 1 && mods.healMul === 1
+    && !mods.addDamage && !mods.addShield && !mods.addHeal && !mods.addPierce
+  if (idle) return card.description
+  let desc = card.description || ''
+  const hasPierce = /点穿透/.test(desc)
+  const hasPlain = /\d+\s*点伤害/.test(desc.replace(/\d+\s*点穿透伤害/g, ''))
+  if (hasPierce) {
+    const pierceAdd = mods.addPierce + (hasPlain ? 0 : mods.addDamage)
+    desc = scaleNumbers(desc, /(\d+)(?=\s*点穿透)/g, mods.damageMul, pierceAdd)
+  }
+  if (hasPlain) desc = scaleNumbers(desc, /(\d+)(?=\s*点伤害)/g, mods.damageMul, mods.addDamage)
+  if (/点防御/.test(desc)) desc = scaleNumbers(desc, /(\d+)(?=\s*点防御)/g, mods.shieldMul, mods.addShield)
+  if (/恢复|治疗/.test(desc)) desc = scaleNumbers(desc, /(\d+)(?=\s*点(?:血量|生命|体力))/g, mods.healMul, mods.addHeal)
+  return desc
+}
+
+function boostedBadge(card: BattleCard) {
+  const mods = selfHookMods()
+  const desc = card.description || ''
+  if (mods.damageMul > 1 && /点伤害|点穿透/.test(desc)) return `×${mods.damageMul}`
+  if (mods.addPierce && /点穿透/.test(desc)) return `+${mods.addPierce}`
+  if (mods.addDamage && /点伤害|点穿透/.test(desc)) return `+${mods.addDamage}`
+  if (/点防御/.test(desc) && mods.shieldMul > 1) return `×${mods.shieldMul}`
+  if (/点防御/.test(desc) && mods.addShield) return `+${mods.addShield}`
+  if (/恢复|治疗/.test(desc) && mods.healMul > 1) return `×${mods.healMul}`
+  if (/恢复|治疗/.test(desc) && mods.addHeal) return `+${mods.addHeal}`
+  return ''
+}
+
+const handStamps = computed(() => {
+  const mods = selfHookMods()
+  const en = lang.value === 'en'
+  const lines: Array<{ text: string; kind: string }> = []
+  if (mods.damageMul > 1) lines.push({ text: en ? `Next damage ×${mods.damageMul}` : `下一张伤害 ×${mods.damageMul}`, kind: 'mul' })
+  else if (mods.addDamage) lines.push({ text: en ? `Next damage +${mods.addDamage}` : `下一张伤害 +${mods.addDamage}`, kind: 'add' })
+  if (mods.addPierce) lines.push({ text: en ? `Next pierce +${mods.addPierce}` : `下一张穿透 +${mods.addPierce}`, kind: 'add' })
+  if (mods.shieldMul > 1) lines.push({ text: en ? `Next shield ×${mods.shieldMul}` : `下一张防御 ×${mods.shieldMul}`, kind: 'mul' })
+  else if (mods.addShield) lines.push({ text: en ? `Next shield +${mods.addShield}` : `下一张防御 +${mods.addShield}`, kind: 'add' })
+  if (mods.healMul > 1) lines.push({ text: en ? `Next heal ×${mods.healMul}` : `下一张治疗 ×${mods.healMul}`, kind: 'mul' })
+  else if (mods.addHeal) lines.push({ text: en ? `Next heal +${mods.addHeal}` : `下一张治疗 +${mods.addHeal}`, kind: 'add' })
+  return lines
+})
+
+function hookImage(hook: ArmedHook) {
+  return getImageUrl(hook.imageUrl) || cardBackFallback
+}
+
+function hooksForSeat(seat: number) {
+  const player = players.value[seat]
+  if (!player) return []
+  return pendingHooks.value
+    .filter((hook) => sameBattleUserId(hook.sourceUserId, player.userId))
+    .slice(0, 4)
+}
+
+function hookBadge(hook: ArmedHook) {
+  const en = lang.value === 'en'
+  const n = Math.max(0, Math.round(hook.effectValue))
+  switch (hook.effectType) {
+    case 'DODGE_NEXT_HIT': return en ? 'Dodge' : '闪'
+    case 'SKIP_BULLY_ATTACK': return en ? 'Stop' : '停'
+    case 'DRAW_CARDS': return en ? `Draw ${n || 1}` : `抽${n || 1}`
+    case 'MULTIPLY_NEXT_CARD': return `×${Math.max(2, n || 2)}`
+    case 'REDUCE_BOSS_ATTACK': return `−${n}`
+    case 'ADD_ACTION_POINTS': return `+${n}`
+    default:
+      if (hook.effectType.startsWith('ADD_NEXT') || hook.effectType === 'ADD_SHIELD' || hook.effectType === 'HEAL_PLAYER') return `+${n}`
+      return String(n || '')
+  }
+}
+
+function hookCaption(hook: ArmedHook) {
+  const en = lang.value === 'en'
+  const n = Math.max(0, Math.round(hook.effectValue))
+  switch (hook.effectType) {
+    case 'COUNTER_ON_HIT': return en ? `Counter ${n}` : `反击 ${n}`
+    case 'DODGE_NEXT_HIT': return en ? 'Dodge' : '躲避'
+    case 'SKIP_BULLY_ATTACK': return en ? 'No attack' : '不出手'
+    case 'DAMAGE_BOSS': return String(n)
+    case 'REDUCE_BOSS_ATTACK': return en ? `Attack −${n}` : `攻击 −${n}`
+    case 'ADD_SHIELD': return en ? `Shield +${n}` : `护盾 +${n}`
+    case 'HEAL_PLAYER': return en ? `Heal +${n}` : `治疗 +${n}`
+    case 'DRAW_CARDS': return en ? `Draw ${n || 1}` : `抽 ${n || 1}`
+    case 'ADD_ACTION_POINTS': return en ? `Call +${n}` : `调用 +${n}`
+    case 'MULTIPLY_NEXT_CARD': return `×${Math.max(2, n || 2)}`
+    default:
+      if (hook.effectType.startsWith('ADD_NEXT')) return `+${n}`
+      return String(n || '')
+  }
+}
+
+function rememberArmedKey(key: string) {
+  if (shownArmedKeys.has(key)) return false
+  shownArmedKeys.add(key)
+  if (shownArmedKeys.size > 80) {
+    const first = shownArmedKeys.values().next().value
+    if (first) shownArmedKeys.delete(first)
+  }
+  return true
+}
+
+function consumedCeremony(before: ArmedHook[]) {
+  const left = new Set(pendingHooks.value.map((hook) => hook.id))
+  return before.flatMap((hook) => {
+    if (left.has(hook.id) || !rememberArmedKey(`gone:${hook.id}`)) return []
+    if (ROUND_RESOLVE_TYPES.has(hook.effectType)) return [{ hook, mode: 'resolve' as const, label: hookCaption(hook) }]
+    if (hook.effectType === 'DODGE_NEXT_HIT') return [{ hook, mode: 'resolve' as const, label: '0' }]
+    if (hook.effectType === 'SKIP_BULLY_ATTACK') return [{ hook, mode: 'resolve' as const, label: hookCaption(hook) }]
+    if (hook.effectType === 'COUNTER_ON_HIT') return [{ hook, mode: 'shatter' as const, label: String(hook.effectValue || 15) }]
+    return []
+  })
+}
+
+function ownerPortrait(hook: ArmedHook) {
+  const seat = players.value.findIndex((player) => sameBattleUserId(player.userId, hook.sourceUserId))
+  return seat >= 0 ? playerRectBySeat(seat) : null
+}
+
+function popCeremonyHit(item: CeremonyItem) {
+  const n = Math.max(0, Math.round(item.hook.effectValue || (item.mode === 'shatter' ? 15 : 0)))
+  if ((item.mode === 'shatter' || item.hook.effectType === 'DAMAGE_BOSS') && n > 0 && bullyRectRef.value) {
+    const portrait = ownerPortrait(item.hook)
+    if (item.hook.effectType === 'DAMAGE_BOSS' && /ignoreShield/.test(item.hook.extraData) && portrait) {
+      spawnHeroSlash(portrait, bullyRectRef.value, 'tone-pierce')
+    }
+    spawnHeroFloat(bullyRectRef.value, `−${n}`, item.hook.effectType === 'DAMAGE_BOSS' && /ignoreShield/.test(item.hook.extraData) ? 'tone-pierce' : 'tone-harm', 0.24, item.mode === 'shatter' ? 78 : 64)
+    flashBullyHit(true)
+    return
+  }
+  if (item.hook.effectType === 'REDUCE_BOSS_ATTACK') {
+    flashBullyAttack('down')
+    if (bullyRectRef.value) spawnHeroFloat(bullyRectRef.value, `−${n}`, 'tone-shield', 0.2, 56)
+    return
+  }
+  const portrait = ownerPortrait(item.hook)
+  if (!portrait || n <= 0) return
+  if (item.hook.effectType === 'ADD_SHIELD') spawnHeroFloat(portrait, `+${n}`, 'tone-shield', 0.2, 56)
+  else if (item.hook.effectType === 'HEAL_PLAYER') spawnHeroFloat(portrait, `+${n}`, 'tone-heal', 0.2, 56)
+  else if (item.hook.effectType === 'DRAW_CARDS') spawnHeroMark(portrait, lang.value === 'en' ? `Draw ${n}` : `抽 ${n}`, 'tone-delay', 0.12)
+}
+
+async function playHookCeremonies(items: CeremonyItem[]) {
+  if (!items.length) return
+  const token = ++ceremonyToken
+  for (const item of items) {
+    if (token !== ceremonyToken) return
+    ceremony.value = item
+    if (item.mode === 'resolve' || item.mode === 'shatter') popCeremonyHit(item)
+    await waitFx(item.mode === 'shatter' || item.mode === 'resolve' ? 980 : 1100)
+  }
+  if (token === ceremonyToken) ceremony.value = null
+}
+
+function pulseEntrance(hooks: ArmedHook[]) {
+  flippingHookIds.value = hooks.map((hook) => hook.id)
+  window.clearTimeout(flipTimer)
+  flipTimer = window.setTimeout(() => {
+    flippingHookIds.value = []
+  }, 1300)
+}
+
+async function showRoundArmed(before: ArmedHook[]) {
+  const staying = pendingHooks.value.filter((hook) => ENTRANCE_TYPES.has(hook.effectType))
+  const consumed = consumedCeremony(before)
+  const entrance = staying
+    .filter((hook) => rememberArmedKey(`enter:${turnNumber.value}:${hook.id}`))
+    .slice(0, 2)
+    .map((hook) => ({ hook, mode: 'enter' as const, label: hookCaption(hook) }))
+  if (entrance.length) pulseEntrance(staying)
+  await playHookCeremonies([...consumed, ...entrance])
+}
+
+async function showHitArmed(before: ArmedHook[]) {
+  await playHookCeremonies(consumedCeremony(before))
+}
+
 function applyBossHp(detail: any) {
   const current = detail?.bossCurrentHp ?? detail?.boss_current_hp ?? detail?.bossRemainingHp
   const max = detail?.bossMaxHp ?? detail?.boss_max_hp
@@ -1361,6 +1661,7 @@ function applyBossHp(detail: any) {
 function syncToStore(detail: any) {
   if (!detail || typeof detail !== 'object') return
   matchDetail.value = detail
+  pendingHooks.value = mapPendingHooks(detail)
   activeMatchId.value = String(detail.matchId ?? activeMatchId.value)
   turnNumber.value = detail.currentRound ?? detail.roundNo ?? turnNumber.value
   activeVersion.value = detail.version ?? activeVersion.value
@@ -2071,6 +2372,7 @@ function enrichHeroFxPayload(res: any, card?: BattleCard | null) {
     cardCode: res?.cardCode ?? res?.card_code ?? card?.cardCode,
     cardName: res?.cardName ?? res?.card_name ?? card?.name,
     description: res?.description ?? card?.description,
+    imageUrl: res?.imageUrl ?? res?.image_url ?? card?.imageUrl,
   }
 }
 
@@ -2101,7 +2403,7 @@ async function playDamageBossFx(effect: any, ctx: { payload: any; fromEl: HTMLEl
     if (!heroFxAlive) return
     spawnHeroBurst(bullyEl, 'tone-pierce')
     flashBullyHit(true)
-    if (hpLoss > 0) spawnHeroFloat(bullyEl, `−${hpLoss}`, 'tone-pierce')
+    if (hpLoss > 0) spawnHeroFloat(bullyEl, `−${hpLoss}`, 'tone-pierce', 0.28, Number(payload?.appliedMultiplier ?? payload?.applied_multiplier ?? 1) > 1 ? 72 : undefined)
     spawnHeroMark(bullyEl, t('无视护盾'), 'tone-pierce', 0.12)
     await waitFx(180)
     return
@@ -2119,7 +2421,8 @@ async function playDamageBossFx(effect: any, ctx: { payload: any; fromEl: HTMLEl
   if (hpLoss > 0) {
     spawnHeroBurst(bullyEl, actorTone)
     flashBullyHit(true)
-    spawnHeroFloat(bullyEl, `−${hpLoss}`, actorTone)
+    const multiplied = Number(payload?.appliedMultiplier ?? payload?.applied_multiplier ?? 1) > 1
+    spawnHeroFloat(bullyEl, `−${hpLoss}`, actorTone, 0.28, multiplied ? 72 : undefined)
   }
   await waitFx(base > 1 ? 140 : 160)
 }
@@ -2149,6 +2452,38 @@ async function playPlayerValueFx(
   await waitFx(280)
 }
 
+function hookFromPlay(effect: any, ctx: { payload: any; actorUserId: unknown }): ArmedHook | null {
+  const id = String(effect?.pendingEffectId ?? effect?.pending_effect_id ?? '')
+  if (!id) return null
+  const extra = effect?.extraData ?? effect?.extra_data ?? ''
+  return {
+    id,
+    sourceUserId: String(ctx.actorUserId ?? ''),
+    effectType: fxType(effect),
+    effectValue: Math.max(0, Math.round(fxNum(effect, 'baseValue', 'base_value') || fxActual(effect) || 0)),
+    triggerRound: Number(effect?.triggerRound ?? effect?.trigger_round ?? 0) || 0,
+    cardName: String(ctx.payload?.cardName ?? ctx.payload?.card_name ?? ''),
+    imageUrl: String(ctx.payload?.imageUrl ?? ctx.payload?.image_url ?? ''),
+    extraData: typeof extra === 'string' ? extra : JSON.stringify(extra ?? {}),
+  }
+}
+
+async function playArmClip(effect: any, ctx: { payload: any; actorUserId: unknown; fromEl: HTMLElement | null }) {
+  const hook = hookFromPlay(effect, ctx)
+  if (!hook) {
+    const dest = handCardsRef.value || ctx.fromEl
+    if (dest) spawnHeroMark(dest, t('下回合'), 'tone-delay', 0.16)
+    await waitFx(260)
+    return
+  }
+  pendingHooks.value = [...pendingHooks.value.filter((item) => item.id !== hook.id), hook]
+  if (isNextCardHook(hook)) pulseFlag(handMultPulse, 720)
+  const token = ++ceremonyToken
+  ceremony.value = { hook, mode: 'arm', label: hookCaption(hook) }
+  await waitFx(860)
+  if (token === ceremonyToken) ceremony.value = null
+}
+
 async function playEffectClip(effect: any, ctx: {
   payload: any
   fromEl: HTMLElement | null
@@ -2160,6 +2495,10 @@ async function playEffectClip(effect: any, ctx: {
 }) {
   const type = fxType(effect)
   const actorUserId = ctx.actorUserId
+  if (NEXT_CARD_TYPES.has(type) || ENTRANCE_TYPES.has(type) || (isDelayedEffect(effect) && ROUND_RESOLVE_TYPES.has(type))) {
+    await playArmClip(effect, ctx)
+    return
+  }
   if (isDelayedEffect(effect)) {
     if (type === 'ADD_ACTION_POINTS') {
       const seats = resolveTargetSeats(effect, actorUserId)
@@ -3626,14 +3965,19 @@ onMounted(async () => {
     subscribeRoomEvent('boss.attack.resolved', async (data: any, message?: any) => {
       if (!eventBelongsToCurrentMatch(data, message)) return
       logMatchEvent('boss.attack.resolved', data, message)
+      const armedBefore = pendingHooks.value.slice()
       await handleBossAttackEvent(data, message)
       await refreshBattleState().catch(() => {})
+      void showHitArmed(armedBefore)
     }),
     subscribeRoomEvent('round.started', async (data: any, message?: any) => {
       if (!eventBelongsToCurrentMatch(data, message)) return
       logMatchEvent('round.started', data, message)
+      const armedBefore = pendingHooks.value.slice()
+      const roundBefore = turnNumber.value
       await handleBossAttackEvent(data, message)
       await refreshBattleState().catch(() => {})
+      if (turnNumber.value > roundBefore && roundBefore > 0) void showRoundArmed(armedBefore)
     }),
     subscribeRoomEvent('match.reconnecting', handleMatchReconnecting),
     subscribeRoomEvent('match.recovered', handleMatchRecovered),
@@ -5308,6 +5652,169 @@ onUnmounted(() => {
   background: rgba(18, 12, 8, 0.9);
   border: 3px solid rgba(240, 210, 140, 0.92);
   box-shadow: 0 0 22px rgba(240, 190, 80, 0.55);
+}
+
+.armed-dock {
+  position: absolute;
+  right: -18px;
+  top: 12%;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.armed-token {
+  position: relative;
+  width: 54px;
+  height: 74px;
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 0 0 2px rgba(255, 214, 120, 0.9), 0 0 16px rgba(255, 180, 40, 0.85);
+  animation: armed-glow 1.8s linear infinite;
+  transform-style: preserve-3d;
+}
+
+.armed-token img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.armed-token span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 1px 0 2px;
+  background: rgba(40, 12, 8, 0.82);
+  color: #ffe082;
+  font-size: 12px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.armed-token.is-gold {
+  box-shadow: 0 0 0 2px #ffd54f, 0 0 18px rgba(255, 193, 7, 0.95);
+}
+
+.armed-token.is-flip {
+  animation: armed-token-flip 1.15s ease;
+}
+
+.hand-stamps {
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  z-index: 8;
+  display: flex;
+  gap: 8px;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+}
+
+.hand-stamp {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 16px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  animation: stamp-in 0.35s ease;
+}
+
+.hand-stamp.mul,
+.hand-stamp.add {
+  color: #4e2700;
+  background: linear-gradient(180deg, #ffe082, #ffb300);
+  box-shadow: 0 0 16px rgba(255, 179, 0, 0.85);
+}
+
+.armed-ceremony {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  perspective: 900px;
+}
+
+.armed-ceremony-card {
+  position: relative;
+  width: 168px;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 0 40px rgba(255, 196, 64, 0.9);
+  transform-style: preserve-3d;
+}
+
+.armed-ceremony-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.armed-ceremony-label {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  transform: translate(-50%, -50%);
+  color: #fff8e8;
+  font-size: 42px;
+  font-weight: 900;
+  text-shadow: 0 2px 0 #4e2700, 0 0 18px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+}
+
+.armed-ceremony-card.is-arm { animation: armed-arm 0.86s ease forwards; }
+.armed-ceremony-card.is-enter { animation: armed-enter 1.1s ease; }
+.armed-ceremony-card.is-resolve { animation: armed-resolve 0.98s ease; }
+.armed-ceremony-card.is-shatter { animation: armed-shatter 0.98s ease forwards; }
+
+@keyframes armed-glow {
+  0% { filter: brightness(1); }
+  50% { filter: brightness(1.25); }
+  100% { filter: brightness(1); }
+}
+
+@keyframes armed-token-flip {
+  0% { transform: scale(1) rotateY(0deg); }
+  45% { transform: scale(1.7) rotateY(1080deg); }
+  100% { transform: scale(1) rotateY(1080deg); }
+}
+
+@keyframes stamp-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes armed-arm {
+  0% { transform: translateY(24px) scale(1.05) rotate(-8deg); opacity: 1; }
+  100% { transform: translateY(-16vh) scale(0.42) rotate(8deg); opacity: 0; }
+}
+
+@keyframes armed-enter {
+  0% { transform: scale(0.35) rotateY(0deg); }
+  20% { transform: scale(1.18) rotateY(180deg); }
+  70% { transform: scale(1.05) rotateY(900deg); }
+  100% { transform: scale(0.72) rotateY(1080deg); }
+}
+
+@keyframes armed-resolve {
+  0% { transform: scale(0.45) rotate(-8deg); }
+  40% { transform: scale(1.28) rotate(4deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes armed-shatter {
+  0% { transform: scale(0.8) rotateY(0deg); opacity: 1; }
+  35% { transform: scale(1.2) rotateY(180deg); opacity: 1; }
+  100% { transform: scale(1.5) rotate(14deg); opacity: 0; filter: brightness(2.6); }
 }
 
 </style>

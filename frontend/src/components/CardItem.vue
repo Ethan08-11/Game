@@ -1,7 +1,7 @@
 <template>
   <div
     class="card-item"
-    :class="[`card-${type}`, { disabled, 'is-en': lang === 'en' }]"
+    :class="[`card-${type}`, { disabled, 'is-en': lang === 'en', 'is-boosted': !!badge }]"
     :style="cardRootStyle"
     @click="!disabled && $emit('play')"
   >
@@ -15,6 +15,7 @@
         :style="{ fontSize: `${descFontPx}px`, lineHeight: DESC_LINE_HEIGHT }"
       >{{ shownDescription }}</p>
     </div>
+    <span v-if="badge" class="card-boost">{{ badge }}</span>
     <div class="card-bottom">
       <div class="card-tag" :class="`tag-${type}`">
         <el-icon class="tag-icon"><component :is="typeIcon" /></el-icon>
@@ -49,6 +50,7 @@ const props = defineProps<{
   shield: number
   disabled?: boolean
   imageUrl?: string | null
+  badge?: string
 }>()
 
 defineEmits<{ play: [] }>()
@@ -229,6 +231,28 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   z-index: 2;
   pointer-events: none;
+}
+
+.card-boost {
+  position: absolute;
+  top: 18%;
+  right: 8%;
+  z-index: 4;
+  padding: 2px 7px;
+  border-radius: 8px;
+  background: #b71c1c;
+  color: #fff8e8;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+  transform: rotate(8deg);
+  box-shadow: 0 0 12px rgba(255, 80, 40, 0.85);
+  pointer-events: none;
+}
+
+.card-item.is-boosted {
+  filter: drop-shadow(0 0 8px rgba(255, 196, 64, 0.85));
 }
 
 .card-desc-box {
