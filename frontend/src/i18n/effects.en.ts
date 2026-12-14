@@ -14,6 +14,7 @@ const EFFECT_EN: Record<string, string> = {
   '恢复自己{}点血量，下一张治疗牌的治疗量+{}': 'Heal yourself {0}. Your next heal card heals +{1}',
   '本回合霸凌者攻击-{}，下一张造成伤害的牌伤害+{}': 'Bully attack −{0} this round. Your next damage card deals +{1}',
   '下一次自己被霸凌者打中后，对霸凌者造成{}点伤害': 'The next time the Bully hits you, deal {0} back',
+  '下一次自己被霸凌者打中后，对霸凌者造成{}点伤害（无视护盾）': 'The next time the Bully hits you, deal {0} back (ignores Shield)',
   '下回合员工调用机会+{}': 'Calls +{0} next round',
   '下回合抽{}张牌': 'Draw {0} next round',
   '下回合造成{}点伤害': 'Deal {0} next round',
