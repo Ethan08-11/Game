@@ -2700,6 +2700,10 @@ public class MatchServiceImpl implements MatchService {
                 results.add(new BossAttackTargetResp(player.getUserId(), absorb.attack(), absorb.shieldBefore(),
                         absorb.absorbed(), hp, 0, hp, false, false));
                 hpLoss.merge(player.getUserId(), 0, Integer::sum);
+                // 护盾挡住了这一下，也算被打中。伤害转给守护者时不能把反击一起转走。
+                if (absorb.absorbed() > 0) {
+                    resolveCounterOnHit(match, player);
+                }
                 continue;
             }
             int totalAttack = extraAttack.getOrDefault(player.getUserId(), 0);
@@ -4624,7 +4628,8 @@ public class MatchServiceImpl implements MatchService {
         }
         consumePendingGuard(counter);
         int extra = Math.max(value(counter.getEffectValue()), 0);
-        dealBossHp(match, player, extra, false, BossDmgKind.COUNTER, null);
+        // 反击和霸凌者出手在同一刻结算，防御姿态的 14 点盾还在。按卡面扣血，不先垫护盾。
+        dealBossHp(match, player, extra, true, BossDmgKind.COUNTER, null);
     }
 
     private BossHit applyBossHpDamage(Matches match, int rawDamage, boolean ignoreShield) {
