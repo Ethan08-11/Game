@@ -85,6 +85,18 @@ export interface MatchDetailResp {
   bossActionText?: string
   stuckCancelAvailable?: boolean
   stuckCancelRemainSeconds?: number | null
+  pendingHooks?: PendingHookResp[]
+}
+
+export interface PendingHookResp {
+  id?: number | string
+  sourceUserId?: number | string
+  effectType?: string
+  effectValue?: number
+  triggerRound?: number
+  cardName?: string
+  imageUrl?: string | null
+  extraData?: string | null
 }
 
 export interface MatchSettlementPlayer {

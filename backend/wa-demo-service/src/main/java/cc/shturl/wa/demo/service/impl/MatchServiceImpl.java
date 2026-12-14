@@ -17,6 +17,7 @@ import cc.shturl.wa.demo.dto.resp.MatchReviveResp;
 import cc.shturl.wa.demo.dto.resp.MatchReviveStatusResp;
 import cc.shturl.wa.demo.dto.resp.MatchSettlementResp;
 import cc.shturl.wa.demo.dto.resp.MatchStateResp;
+import cc.shturl.wa.demo.dto.resp.PendingHookResp;
 import cc.shturl.wa.demo.entity.Bullies;
 import cc.shturl.wa.demo.entity.CardEffects;
 import cc.shturl.wa.demo.entity.Cards;
@@ -300,7 +301,57 @@ public class MatchServiceImpl implements MatchService {
                 hud.shield(), hud.skillType(), hud.summary(), hud.triggered(), hud.target(), hud.actionText(),
                 stuck.eligible(false),
                 stuck.remainSeconds() > 0 ? stuck.remainSeconds() : null,
-                customerTargetUserIds(matchId, round));
+                customerTargetUserIds(matchId, round),
+                listArmedHooks(matchId));
+    }
+
+    /** 下回合、下一张、下一次被打中才生效的挂起效果。结算规则不变，只把画面需要的字段带出去。 */
+    private List<PendingHookResp> listArmedHooks(Long matchId) {
+        List<String> types = List.of(
+                "COUNTER_ON_HIT", "DODGE_NEXT_HIT", "SKIP_BULLY_ATTACK",
+                "DAMAGE_BOSS", "REDUCE_BOSS_ATTACK", "ADD_SHIELD", "HEAL_PLAYER",
+                "DRAW_CARDS", "ADD_ACTION_POINTS",
+                "ADD_NEXT_DAMAGE", "ADD_NEXT_SHIELD", "ADD_NEXT_HEAL", "ADD_NEXT_PIERCE",
+                "MULTIPLY_NEXT_CARD");
+        List<MatchPendingEffects> rows = matchPendingEffectsMapper.selectList(Wrappers.<MatchPendingEffects>lambdaQuery()
+                .eq(MatchPendingEffects::getMatchId, matchId)
+                .eq(MatchPendingEffects::getStatus, "PENDING")
+                .in(MatchPendingEffects::getEffectType, types)
+                .orderByAsc(MatchPendingEffects::getId));
+        if (rows.isEmpty()) {
+            return List.of();
+        }
+        List<Long> instanceIds = rows.stream()
+                .map(MatchPendingEffects::getSourceCardInstanceId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, MatchCards> instances = instanceIds.isEmpty() ? Map.of()
+                : matchCardsMapper.selectBatchIds(instanceIds).stream()
+                .collect(Collectors.toMap(MatchCards::getId, Function.identity()));
+        List<Long> cardIds = instances.values().stream()
+                .map(MatchCards::getCardId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+        Map<Long, Cards> templates = cardIds.isEmpty() ? Map.of()
+                : cardsMapper.selectBatchIds(cardIds).stream()
+                .collect(Collectors.toMap(Cards::getId, Function.identity()));
+        List<PendingHookResp> out = new ArrayList<>();
+        for (MatchPendingEffects row : rows) {
+            MatchCards inst = row.getSourceCardInstanceId() == null ? null : instances.get(row.getSourceCardInstanceId());
+            Cards card = inst == null || inst.getCardId() == null ? null : templates.get(inst.getCardId());
+            out.add(new PendingHookResp(
+                    row.getId(),
+                    row.getSourceUserId(),
+                    row.getEffectType(),
+                    value(row.getEffectValue()),
+                    row.getTriggerRound(),
+                    card == null ? null : card.getCardName(),
+                    card == null ? null : card.getImageUrl(),
+                    row.getExtraData()));
+        }
+        return out;
     }
 
     /** 本回合顾客打中的护卫。2 表示被「顾客无法行动」压住，没有目标。 */

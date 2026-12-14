@@ -35,6 +35,7 @@ public record MatchStateResp(
         String bossActionText,
         Boolean stuckCancelAvailable,
         Integer stuckCancelRemainSeconds,
-        List<Long> customerTargetUserIds
+        List<Long> customerTargetUserIds,
+        List<PendingHookResp> pendingHooks
 ) {
 }
