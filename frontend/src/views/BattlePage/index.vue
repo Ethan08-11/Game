@@ -1570,16 +1570,17 @@ function rememberArmedKey(key: string) {
   return true
 }
 
-function consumedCeremony(before: ArmedHook[]) {
+function consumedCeremony(before: ArmedHook[]): CeremonyItem[] {
   const left = new Set(pendingHooks.value.map((hook) => hook.id))
-  return before.flatMap((hook) => {
-    if (left.has(hook.id) || !rememberArmedKey(`gone:${hook.id}`)) return []
-    if (ROUND_RESOLVE_TYPES.has(hook.effectType)) return [{ hook, mode: 'resolve' as const, label: hookCaption(hook) }]
-    if (hook.effectType === 'DODGE_NEXT_HIT') return [{ hook, mode: 'resolve' as const, label: '0' }]
-    if (hook.effectType === 'SKIP_BULLY_ATTACK') return [{ hook, mode: 'resolve' as const, label: hookCaption(hook) }]
-    if (hook.effectType === 'COUNTER_ON_HIT') return [{ hook, mode: 'shatter' as const, label: String(hook.effectValue || 15) }]
-    return []
-  })
+  const items: CeremonyItem[] = []
+  for (const hook of before) {
+    if (left.has(hook.id) || !rememberArmedKey(`gone:${hook.id}`)) continue
+    if (ROUND_RESOLVE_TYPES.has(hook.effectType)) items.push({ hook, mode: 'resolve', label: hookCaption(hook) })
+    else if (hook.effectType === 'DODGE_NEXT_HIT') items.push({ hook, mode: 'resolve', label: '0' })
+    else if (hook.effectType === 'SKIP_BULLY_ATTACK') items.push({ hook, mode: 'resolve', label: hookCaption(hook) })
+    else if (hook.effectType === 'COUNTER_ON_HIT') items.push({ hook, mode: 'shatter', label: String(hook.effectValue || 15) })
+  }
+  return items
 }
 
 function ownerPortrait(hook: ArmedHook) {
@@ -1633,10 +1634,10 @@ function pulseEntrance(hooks: ArmedHook[]) {
 async function showRoundArmed(before: ArmedHook[]) {
   const staying = pendingHooks.value.filter((hook) => ENTRANCE_TYPES.has(hook.effectType))
   const consumed = consumedCeremony(before)
-  const entrance = staying
+  const entrance: CeremonyItem[] = staying
     .filter((hook) => rememberArmedKey(`enter:${turnNumber.value}:${hook.id}`))
     .slice(0, 2)
-    .map((hook) => ({ hook, mode: 'enter' as const, label: hookCaption(hook) }))
+    .map((hook) => ({ hook, mode: 'enter', label: hookCaption(hook) }))
   if (entrance.length) pulseEntrance(staying)
   await playHookCeremonies([...consumed, ...entrance])
 }
