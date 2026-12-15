@@ -1467,14 +1467,19 @@ function scaleNumbers(text: string, pattern: RegExp, mul: number, firstAdd: numb
   })
 }
 
+function isHitCounterCard(card: BattleCard) {
+  return /被霸凌者打中|被打中后/.test(card.description || '')
+}
+
 function boostedDescription(card: BattleCard) {
   const mods = selfHookMods()
   const idle = mods.damageMul === 1 && mods.shieldMul === 1 && mods.healMul === 1
     && !mods.addDamage && !mods.addShield && !mods.addHeal && !mods.addPierce
   if (idle) return card.description
   let desc = card.description || ''
-  const hasPierce = /点穿透/.test(desc)
-  const hasPlain = /\d+\s*点伤害/.test(desc.replace(/\d+\s*点穿透伤害/g, ''))
+  const skipDamage = isHitCounterCard(card)
+  const hasPierce = !skipDamage && /点穿透/.test(desc)
+  const hasPlain = !skipDamage && /\d+\s*点伤害/.test(desc.replace(/\d+\s*点穿透伤害/g, ''))
   if (hasPierce) {
     const pierceAdd = mods.addPierce + (hasPlain ? 0 : mods.addDamage)
     desc = scaleNumbers(desc, /(\d+)(?=\s*点穿透)/g, mods.damageMul, pierceAdd)
@@ -1488,9 +1493,11 @@ function boostedDescription(card: BattleCard) {
 function boostedBadge(card: BattleCard) {
   const mods = selfHookMods()
   const desc = card.description || ''
-  if (mods.damageMul > 1 && /点伤害|点穿透/.test(desc)) return `×${mods.damageMul}`
-  if (mods.addPierce && /点穿透/.test(desc)) return `+${mods.addPierce}`
-  if (mods.addDamage && /点伤害|点穿透/.test(desc)) return `+${mods.addDamage}`
+  if (!isHitCounterCard(card)) {
+    if (mods.damageMul > 1 && /点伤害|点穿透/.test(desc)) return `×${mods.damageMul}`
+    if (mods.addPierce && /点穿透/.test(desc)) return `+${mods.addPierce}`
+    if (mods.addDamage && /点伤害|点穿透/.test(desc)) return `+${mods.addDamage}`
+  }
   if (/点防御/.test(desc) && mods.shieldMul > 1) return `×${mods.shieldMul}`
   if (/点防御/.test(desc) && mods.addShield) return `+${mods.addShield}`
   if (/恢复|治疗/.test(desc) && mods.healMul > 1) return `×${mods.healMul}`
