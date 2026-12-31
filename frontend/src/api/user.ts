@@ -20,6 +20,7 @@ interface BackendFriend {
   onlineStatus: number
   presenceStatus?: PresenceStatus | string
   invitable?: boolean
+  lastLoginAt?: string | null
 }
 
 export interface UserProfile {
@@ -68,6 +69,7 @@ export interface Friend {
   online: boolean
   presenceStatus: PresenceStatus
   invitable: boolean
+  lastLoginAt?: string | null
   /** true if presenceStatus was from server, false if derived from onlineStatus fallback */
   presenceFromApi?: boolean
 }
@@ -98,6 +100,7 @@ function transformFriend(bf: BackendFriend): Friend {
     online: presenceStatus !== 'OFFLINE',
     presenceStatus,
     invitable,
+    lastLoginAt: bf.lastLoginAt || null,
     presenceFromApi: hasExplicitPresence,
   }
 }

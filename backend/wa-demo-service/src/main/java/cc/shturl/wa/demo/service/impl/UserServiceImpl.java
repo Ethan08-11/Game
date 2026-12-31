@@ -148,6 +148,7 @@ public class UserServiceImpl implements UserService {
         return list.stream()
                 .filter(friendships -> sameAudience(currentUserId, otherUserId(friendships, currentUserId)))
                 .map(friendships -> toFriendResp(friendships, currentUserId))
+                .sorted(cc.shturl.wa.demo.service.support.FriendListOrder.comparator())
                 .toList();
     }
 
@@ -491,7 +492,8 @@ public class UserServiceImpl implements UserService {
         return new FriendResp(friendships.getId(), ownerId, friendId, friendships.getStatus(),
                 remarkName, friend.getUsername(),
                 profile == null || profile.getDisplayName() == null ? friend.getUsername() : profile.getDisplayName(),
-                friend.getAvatarUrl(), presence.onlineStatus(), presence.presenceStatus(), presence.invitable());
+                friend.getAvatarUrl(), presence.onlineStatus(), presence.presenceStatus(), presence.invitable(),
+                friend.getLastLoginAt());
     }
 
     /** 拉黑列表使用的轻量转换（不查在线状态）。 */
@@ -504,7 +506,7 @@ public class UserServiceImpl implements UserService {
         return new FriendResp(friendships.getId(), ownerId, friendId, friendships.getStatus(),
                 remarkName, friend.getUsername(),
                 profile == null || profile.getDisplayName() == null ? friend.getUsername() : profile.getDisplayName(),
-                friend.getAvatarUrl(), 0, "OFFLINE", false);
+                friend.getAvatarUrl(), 0, "OFFLINE", false, friend.getLastLoginAt());
     }
 
     private Long otherUserId(Friendships friendships, Long currentUserId) {

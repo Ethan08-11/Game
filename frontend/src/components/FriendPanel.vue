@@ -32,7 +32,7 @@ import statusInTeamEn from '@/assets/status-in-team-en.webp'
 
 const userStore = useUserStore()
 
-const friends = computed(() => userStore.friends)
+const friends = computed(() => userStore.sortedFriends)
 
 function getStatusIcon(f: Friend): string {
   const en = lang.value === 'en'
