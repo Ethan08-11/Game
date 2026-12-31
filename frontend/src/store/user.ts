@@ -4,6 +4,7 @@ import * as api from '@/api'
 import { useTutorialStore } from '@/store/tutorial'
 import { disconnectRoomSocket } from '@/utils/roomSocket'
 import { formatPlayerName } from '@/utils/playerName'
+import { sortFriends } from '@/utils/friendSort'
 
 export interface Friend {
   id: string
@@ -14,6 +15,7 @@ export interface Friend {
   online: boolean
   presenceStatus: api.PresenceStatus
   invitable: boolean
+  lastLoginAt?: string | null
 }
 
 export interface Achievement {
@@ -47,6 +49,7 @@ export const useUserStore = defineStore('user', () => {
   const myLeaderboardRank = ref<api.LeaderboardEntry | null>(null)
 
   const isLoggedIn = computed(() => !!token.value)
+  const sortedFriends = computed(() => sortFriends(friends.value))
 
   // ---------- 好友 ----------
   async function loadFriends() {
@@ -347,7 +350,7 @@ export const useUserStore = defineStore('user', () => {
   }
 
   return {
-    token, userId, username, avatar, audience, portraitCreator, friends, points, money, achievements, profile, stats, myLeaderboardRank, isLoggedIn,
+    token, userId, username, avatar, audience, portraitCreator, friends, sortedFriends, points, money, achievements, profile, stats, myLeaderboardRank, isLoggedIn,
     login, register, refreshToken, logout, loadMe,
     loadProfile, updateProfile, loadStats, loadMyLeaderboardRank,
     loadFriends, addFriend, sendFriendRequest, acceptFriendRequest, deleteFriend, updateFriendOnline, updateFriendPresence,

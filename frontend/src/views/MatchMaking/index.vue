@@ -208,7 +208,7 @@ let roomPollTimer: ReturnType<typeof setInterval> | null = null
 
 const TUTORIAL_PARTNER_ID = 'tutorial-partner'
 const displayFriends = computed<DisplayFriend[]>(() => {
-  const friends = user.friends
+  const friends = user.sortedFriends
     .filter(f => f.id !== TUTORIAL_PARTNER_ID)
     .map(f => ({
       ...f,
