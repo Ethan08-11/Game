@@ -11,6 +11,6 @@ public final class TutorialTesters {
         if (username == null || username.isBlank()) {
             return false;
         }
-        return "ethan1".equals(username.trim().toLowerCase(Locale.ROOT));
+        return "ethan".equals(username.trim().toLowerCase(Locale.ROOT));
     }
 }

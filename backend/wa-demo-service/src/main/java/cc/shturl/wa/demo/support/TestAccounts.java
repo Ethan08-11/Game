@@ -7,7 +7,7 @@ import java.util.Set;
  * 测试账号：卡牌全解锁，且不受同网络组队限制。
  */
 public final class TestAccounts {
-    private static final Set<String> USERNAMES = Set.of("ethan", "duane", "amy");
+    private static final Set<String> USERNAMES = Set.of("ethan1", "duane1", "amy1");
 
     private TestAccounts() {
     }
