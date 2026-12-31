@@ -14,8 +14,8 @@ const TEXT: Record<string, { zh: string; en: string }> = {
     en: 'Choose the customer you want to protect.',
   },
   'pick-portrait:no-portrait': {
-    zh: '今天还没有可点的新形象。请有生成资格的账号先在「今日顾客」生成，生成后你再回到这里点选。',
-    en: 'No new portrait yet today. An account that can create one needs to use Today’s customers first. Then come back and choose it.',
+    zh: '今天还没有新形象。可以到「今日顾客」上传自己的脸，生成后再回到这里点选。',
+    en: 'No new portrait yet today. Open Today’s customers, upload your own face, then come back and choose it.',
   },
   'pick-portrait:internal': {
     zh: '看完这位顾客，再点「保护我们的顾客」。',

@@ -4,7 +4,7 @@
 
     <section class="customer-card pick-panel" :style="{ '--panel-bg': `url(${panelBg})` }">
       <div class="card-title" :style="{ backgroundImage: `url(${titleBanner})` }">{{ t('今日顾客') }}</div>
-      <p class="hint">{{ t('当天生成的形象只保留到今天结束。') }}</p>
+      <p class="hint">{{ t('上传自己的正面照，生成今天的顾客脸。形象只保留到今天结束。') }}</p>
 
       <form class="prep-form" @submit.prevent="generate">
         <label>
@@ -17,7 +17,7 @@
           </select>
         </label>
         <label>
-          <span>{{ t('上传正面照') }}</span>
+          <span>{{ t('上传自己的脸') }}</span>
           <input type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" @change="onFile" />
         </label>
         <button type="submit" class="primary-btn" :disabled="generating" :style="{ backgroundImage: `url(${titleBanner})` }">
@@ -159,7 +159,7 @@ async function remove(item: DailyPortraitItem) {
 
 onMounted(async () => {
   await user.loadMe()
-  if (user.audience !== 'PUBLIC' || !user.portraitCreator) {
+  if (user.audience !== 'PUBLIC') {
     await router.replace('/game-hall')
     return
   }

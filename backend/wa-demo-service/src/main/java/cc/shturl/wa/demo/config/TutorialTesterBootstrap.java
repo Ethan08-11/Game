@@ -42,11 +42,12 @@ public class TutorialTesterBootstrap implements ApplicationRunner {
                 int opened = jdbcTemplate.update("""
                         UPDATE users
                         SET tutorial_step = 'hall-gold'
-                        WHERE LOWER(username) = 'ethan1'
+                        WHERE LOWER(username) = 'ethan'
+                          AND UPPER(IFNULL(audience, 'INTERNAL')) = 'PUBLIC'
                           AND tutorial_step = 'done'
                         """);
                 markPatchApplied();
-                log.info("Opened tutorial for Ethan1, rows={}.", opened);
+                log.info("Opened tutorial for Ethan, rows={}.", opened);
             });
         } catch (Exception e) {
             log.error("Ethan1 tutorial tester setup failed.", e);

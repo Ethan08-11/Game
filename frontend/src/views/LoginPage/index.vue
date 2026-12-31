@@ -117,6 +117,10 @@ async function handleRegister() {
     ElMessage.warning('用户名须为4-50位字母、数字或下划线')
     return
   }
+  if (username.endsWith('1')) {
+    ElMessage.warning('对外版名字不用加1')
+    return
+  }
   if (password.length < 3 || password.length > 64) {
     ElMessage.warning('密码须为3-64位')
     return

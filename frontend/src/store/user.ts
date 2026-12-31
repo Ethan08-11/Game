@@ -297,7 +297,7 @@ export const useUserStore = defineStore('user', () => {
         tutorial.reset()
       } else {
         tutorial.adopt(me.tutorialStep)
-        if (String(me.username || '').trim().toLowerCase() === 'ethan1'
+        if (String(me.username || '').trim().toLowerCase() === 'ethan'
             && me.tutorialStep
             && me.tutorialStep !== 'done') {
           tutorial.hidden = false

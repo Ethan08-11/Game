@@ -58,7 +58,12 @@ public class AccountRepairBootstrap implements ApplicationRunner {
 
     private void repairSeanAccount() {
         List<Long> ids = jdbcTemplate.query(
-                "SELECT id FROM users WHERE LOWER(username) = 'sean'",
+                """
+                        SELECT id FROM users
+                        WHERE UPPER(IFNULL(audience, 'INTERNAL')) = 'INTERNAL'
+                          AND LOWER(username) IN ('sean', 'sean1')
+                        ORDER BY id
+                        """,
                 (rs, rowNum) -> rs.getLong("id"));
         if (ids.isEmpty()) {
             log.info("No Sean account found; skip password repair.");
@@ -66,8 +71,7 @@ public class AccountRepairBootstrap implements ApplicationRunner {
         }
         Long seanId = ids.get(0);
         jdbcTemplate.update(
-                "UPDATE users SET username = ?, password_hash = ? WHERE id = ?",
-                SEAN_USERNAME,
+                "UPDATE users SET password_hash = ? WHERE id = ?",
                 passwordEncoder.encode(SEAN_PASSWORD),
                 seanId);
         if (tableExists("user_profiles")) {

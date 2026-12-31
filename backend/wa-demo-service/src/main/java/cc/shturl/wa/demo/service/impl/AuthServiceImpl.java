@@ -57,6 +57,9 @@ public class AuthServiceImpl implements AuthService {
     @Transactional
     public AuthResp register(RegisterReq request) {
         String username = normalizeUsername(request.username());
+        if (username.endsWith("1")) {
+            throw new BusinessException("对外版名字不用加1");
+        }
         User user = new User();
         user.setUsername(username);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
